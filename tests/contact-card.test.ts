@@ -1,7 +1,7 @@
 // Contacto descargable de la tarjeta personal (lib/contact-card.ts). `npm test`.
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { buildContactCard, phoneFromInput } from "../lib/contact-card.ts";
+import { buildContactCard, phoneFromInput, socialProfileLink } from "../lib/contact-card.ts";
 
 const landing = { business_name: "Lucía Ferreyra", description: "Estudio Ferreyra", title_style: { eyebrow: "Arquitecta" }, button_style: {} };
 const lines = (card: string) => card.trim().split("\r\n");
@@ -61,5 +61,23 @@ describe("archivo de contacto", () => {
     assert.match(card, /X-ABLabel:Sitio web/);
     assert.match(card, /URL:https:\/\/(www\.)?instagram\.com\/lucia\.arq\r\nitem\d+\.X-ABLabel:Instagram/);
     assert.equal((card.match(/estudio\.com/g) || []).length, 1);
+  });
+});
+
+describe("socialProfileLink", () => {
+  test("usuario, @usuario o link: siempre al perfil", () => {
+    assert.equal(socialProfileLink("instagram", "bio.nfc"), "https://instagram.com/bio.nfc");
+    assert.equal(socialProfileLink("instagram", "@pablo_szulman"), "https://instagram.com/pablo_szulman");
+    assert.equal(socialProfileLink("instagram", "https://www.instagram.com/bio.nfc/"), "https://instagram.com/bio.nfc/");
+    assert.equal(socialProfileLink("instagram", "instagram.com/bio.nfc"), "https://instagram.com/bio.nfc");
+    assert.equal(socialProfileLink("tiktok", "cafe.nube"), "https://tiktok.com/@cafe.nube");
+    assert.equal(socialProfileLink("telegram", "micanal"), "https://t.me/micanal");
+  });
+  test("arregla lo que el editor guardaba antes (https:// + usuario)", () => {
+    assert.equal(socialProfileLink("instagram", "https://Bio.nfc"), "https://instagram.com/Bio.nfc");
+    assert.equal(socialProfileLink("instagram", "https://magicoestilo.peluqueria"), "https://instagram.com/magicoestilo.peluqueria");
+  });
+  test("otro link queda como está", () => {
+    assert.equal(socialProfileLink("instagram", "https://linktr.ee/cafe"), "https://linktr.ee/cafe");
   });
 });

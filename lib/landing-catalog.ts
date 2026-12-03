@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 import { FONT_OPTIONS, getFontFamily, resolveTextFont } from "@/lib/fonts";
+import { socialProfileLink } from "@/lib/contact-card";
 
 export { FONT_OPTIONS, getFontFamily, resolveTextFont };
 
@@ -663,8 +664,9 @@ export function displayUsername(type: string, value: string): string {
 export function buildActionLink(type: string, value: string): string {
   const clean = (value || "").trim().replace(/^@/, "");
   if (!clean) return "";
-  if (/^https?:\/\//i.test(clean)) return clean;
   const def = ACTION_DEFS[type as ActionType];
-  if (def?.prefix) return `https://${def.prefix}${clean}`;
+  // Instagram, TikTok, Telegram: usuario, @usuario o link, siempre al perfil (ver contact-card).
+  if (def?.prefix) return socialProfileLink(type, clean);
+  if (/^https?:\/\//i.test(clean)) return clean;
   return clean;
 }

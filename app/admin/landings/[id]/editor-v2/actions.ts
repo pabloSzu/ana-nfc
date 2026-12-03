@@ -7,7 +7,7 @@ import { revalidateLandingPage } from "@/lib/landing-cache";
 import { buttonsMissingLink } from "@/lib/business-templates";
 import { parseButtonExtra } from "@/lib/button-extras";
 import { phoneFromInput } from "@/lib/contact-card";
-import { normalizeUrl, isPlausiblePhone, AUTO_COLORS, businessProfiles } from "@/lib/landing-catalog";
+import { normalizeUrl, isPlausiblePhone, AUTO_COLORS, businessProfiles, buildActionLink } from "@/lib/landing-catalog";
 
 const hexColor = /^#[0-9a-f]{6}$/i;
 
@@ -224,7 +224,10 @@ export async function saveDesignStyle(fd: FormData) {
     if (["whatsapp", "phone"].includes(type) && value && !isPlausiblePhone(value)) saveFail(`El número del botón “${title}” parece incompleto.`);
     // Una promo puede llevar a un número de WhatsApp (ver promoHref): ese número no se toca.
     const isPromoPhone = type === "promo" && /^[+\d\s()-]+$/.test(value);
-    if (!["whatsapp", "email", "phone"].includes(type) && !isPromoPhone && value && !value.startsWith("http")) value = normalizeUrl(value);
+    // Instagram, TikTok y Telegram piden el usuario: se guarda el link al perfil. Antes caían en
+    // la línea de abajo y quedaba "https://usuario", un botón que no abría nada.
+    if (["instagram", "tiktok", "telegram"].includes(type) && value) value = buildActionLink(type, value);
+    else if (!["whatsapp", "email", "phone"].includes(type) && !isPromoPhone && value && !value.startsWith("http")) value = normalizeUrl(value);
     const row = {
       landing_id: landingId,
       title,

@@ -5,9 +5,27 @@ const SOCIAL_PREFIX: Record<string, string> = {
   instagram: "instagram.com/", tiktok: "tiktok.com/@", telegram: "t.me/",
   facebook: "facebook.com/", linkedin: "linkedin.com/in/", youtube: "youtube.com/@",
 };
+// Instagram, TikTok y Telegram: se piden por usuario. Vale "usuario", "@usuario" o el link del
+// perfil, y siempre termina en el perfil de esa red. También arregla lo que el editor guardaba
+// antes: le ponía https:// al usuario ("https://bio.nfc"), un link que no abre nada.
+const HANDLE_TYPES = new Set(["instagram", "tiktok", "telegram"]);
+export function socialProfileLink(type: string, value: string): string {
+  const clean = (value || "").trim().replace(/^@/, "");
+  const prefix = SOCIAL_PREFIX[type];
+  if (!clean || !prefix || !HANDLE_TYPES.has(type)) return clean;
+  const domain = prefix.split("/")[0].toLowerCase();
+  const bare = clean.replace(/^https?:\/\//i, "").replace(/^www\./i, "");
+  if (bare.toLowerCase().startsWith(domain)) return `https://${bare}`;
+  const handle = bare.replace(/\/+$/, "").replace(/^@/, "");
+  if (/^[\w.]+$/.test(handle)) return `https://${prefix}${handle}`;
+  // Otro link (por ejemplo, un linktree): queda como está.
+  return /^https?:\/\//i.test(clean) ? clean : `https://${clean}`;
+}
+
 function socialUrl(type: string, value: string): string {
   const clean = (value || "").trim().replace(/^@/, "");
   if (!clean) return "";
+  if (HANDLE_TYPES.has(type)) return socialProfileLink(type, clean);
   if (/^https?:\/\//i.test(clean)) return clean;
   // Un dominio sin https ("instagram.com/x", "miweb.com.ar"); "lucia.arq" es un usuario, no un dominio.
   if (/^[\w-]+(\.[\w-]+)*\.(com|net|org|ar|io|me|co|app|link|bio)(\.[a-z]{2})?(\/|$)/i.test(clean)) return `https://${clean}`;
