@@ -186,9 +186,9 @@ describe("qué es y cuándo nació", () => {
     assert.equal(pet.about.age, "");
     assert.equal(cleanPet({ ...newPet(), birthApprox: true }).birthApprox, false);
   });
-  test("Sobre mí muestra la especie y la edad calculada; las de antes, la edad escrita", () => {
+  test("Sobre mí no muestra la especie; la edad calculada o, en las de antes, la escrita", () => {
     const rows = petAboutRows({ ...newPet(), kind: "Perro", birth: "2022-03" }, now);
-    assert.deepEqual(rows.slice(0, 2), [{ label: "Especie", value: "Perro" }, { label: "Edad", value: "4 años" }]);
+    assert.deepEqual(rows.slice(0, 1), [{ label: "Edad", value: "4 años" }]);
     assert.deepEqual(petAboutRows({ ...newPet(), kind: "Otro", about: { ...newPet().about, age: "3 años" } }, now), [{ label: "Edad", value: "3 años" }]);
   });
   test("perro, perra, gato o gata", () => {

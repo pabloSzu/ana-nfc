@@ -186,11 +186,11 @@ export function petAge(birth: string, approx = false, now = new Date()): string 
   return approx ? `Aprox. ${age.charAt(0).toLowerCase()}${age.slice(1)}` : age;
 }
 
-// "Sobre mí" de la página: qué es y los datos cargados, con la edad calculada si está la fecha.
+// "Sobre mí" de la página: los datos cargados, con la edad calculada si está la fecha. La especie
+// no se muestra ("Especie: Perro" parecía un formulario); se ve en la foto.
 export function petAboutRows(pet: Pick<PetData, "about" | "kind" | "birth" | "birthApprox">, now = new Date()) {
-  const kind = pet.kind && pet.kind !== "Otro" ? [{ label: "Especie", value: pet.kind }] : [];
   const about = { ...pet.about, age: pet.birth ? petAge(pet.birth, pet.birthApprox, now) : pet.about.age };
-  return [...kind, ...petRows(about, PET_ABOUT_FIELDS)];
+  return petRows(about, PET_ABOUT_FIELDS);
 }
 // Los datos de salud con "Castrado" o "Castrada" según corresponda.
 export const petHealthFields = (pet: Pick<PetData, "about">) =>
