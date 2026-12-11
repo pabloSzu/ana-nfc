@@ -153,6 +153,9 @@ a.pet-wizard-back { display: inline-flex; align-items: center; text-decoration: 
 .pet-photo-crop { position: relative; width: min(72vw, 290px); aspect-ratio: 1; margin: 0 auto; overflow: hidden; border: 6px solid #fff; border-radius: 50%; background: #e8eaf0; box-shadow: 0 0 0 2px #d5d8e0, 0 18px 36px #20253826; cursor: grab; touch-action: none; user-select: none; }
 .pet-photo-crop:active { cursor: grabbing; }
 .pet-photo-crop img { width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+/* Portada de la tarjeta personal: marco ancho y la foto en un lienzo centrado (ver pet-photo-adjust). */
+.pet-photo-crop.is-wide { width: min(86vw, 440px); }
+.pet-photo-canvas { position: absolute; top: 50%; left: 0; width: 100%; transform: translateY(-50%); }
 .pet-photo-zoom { display: grid; grid-template-columns: 1fr auto; gap: 7px; font-size: 13px; font-weight: 800; }
 .pet-photo-zoom strong { color: #6657e8; }
 .pet-photo-zoom input { grid-column: 1 / -1; width: 100%; accent-color: #6657e8; }

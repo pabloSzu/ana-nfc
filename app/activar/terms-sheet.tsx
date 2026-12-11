@@ -19,7 +19,7 @@ export default function TermsSheet({ open, onClose, onAccept }: { open: boolean;
   return <dialog ref={sheet} className="terms-sheet" aria-labelledby="terms-sheet-title" onClose={onClose} onClick={(event) => { if (event.target === sheet.current) onClose(); }}>
     <header><div><span>Antes de continuar</span><strong id="terms-sheet-title">Términos y privacidad</strong><small>Actualizados el {TERMS_UPDATED}</small></div><button type="button" onClick={onClose} aria-label="Cerrar">✕</button></header>
     <div className="terms-sheet-body terms">
-      <p className="terms-sheet-intro">Este es el resumen de lo que aceptás al activar tu chapita.</p>
+      <p className="terms-sheet-intro">Este es el resumen de lo que aceptás al activar tu producto.</p>
       <TermsSummary compact />
       <div className="terms-sheet-full">
         <strong>Términos completos</strong>

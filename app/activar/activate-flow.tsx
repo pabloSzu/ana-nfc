@@ -26,7 +26,7 @@ export default function ActivateFlow({ initialCode, signedInEmail }: { initialCo
   const [error, setError] = useState("");
   // Si ya entró con su email y la activación falló, al reintentar no se le vuelve a pedir el mail.
   const [signedIn, setSignedIn] = useState(Boolean(signedInEmail));
-  const progress = <ol className="mi-progress" aria-label="Pasos para activar la chapita">
+  const progress = <ol className="mi-progress" aria-label="Pasos para activar tu BIONFC">
     <li className={step === "code" ? "is-current" : "is-done"}><span>{step === "code" ? "1" : "✓"}</span>Código</li>
     <li className={step !== "code" ? "is-current" : ""}><span>2</span>Tu email</li>
     <li><span>3</span>Datos</li>
@@ -60,28 +60,28 @@ export default function ActivateFlow({ initialCode, signedInEmail }: { initialCo
   }
 
   if (step === "confirm") return <>{progress}<div className="mi-card">
-    <p className="mi-success">Esta chapita quedará a nombre de <strong>{signedInEmail}</strong>.</p>
-    <p className="mi-hint">Después vas a usar ese email para editar los datos de tu mascota.</p>
+    <p className="mi-success">Este producto quedará a nombre de <strong>{signedInEmail}</strong>.</p>
+    <p className="mi-hint">Después vas a usar ese email para editar su página.</p>
     {error && <p className="mi-error" role="alert">{error}</p>}
     <button className="mi-button" type="button" disabled={busy} onClick={activate}>{busy ? <><i className="spin" aria-hidden="true" />Activando…</> : "Sí, activar con este email"}</button>
     <button className="mi-link" type="button" disabled={busy} onClick={() => switchAccount(code)}>No es mi email · usar otro</button>
   </div></>;
 
   if (step === "login") return <>{progress}<div className="mi-card">
-    <p className="mi-hint">Con este email vas a entrar después en <strong>bionfc.com/mi</strong> para editar los datos o avisar si se pierde.</p>
-    <EmailCodeLogin tagCode={code} submitLabel="Activar mi chapita" onDone={async () => { setSignedIn(true); await activate(); }} />
+    <p className="mi-hint">Con este email vas a entrar después en <strong>bionfc.com/mi</strong> para editar tu página cuando quieras.</p>
+    <EmailCodeLogin tagCode={code} submitLabel="Activar mi producto" onDone={async () => { setSignedIn(true); await activate(); }} />
     {error && <p className="mi-error" role="alert">{error}</p>}
   </div></>;
 
   return <>{progress}<form className="mi-card mi-form" onSubmit={submitCode}>
     {editingCode
-      ? <label className="mi-field"><span>Código de la tarjetita</span><input className="mi-code-input" required autoCapitalize="characters" autoComplete="off" spellCheck={false} maxLength={12} value={code} placeholder="ABCD-2346" onChange={(event) => setCode(event.target.value.toUpperCase())} /></label>
-      : <div className="mi-code-found" role="status"><span aria-hidden="true">✓</span><p><strong>Chapita encontrada</strong><small>Código <b>{code}</b> · <button type="button" className="mi-inline-link" onClick={() => setEditingCode(true)}>Cambiar</button></small></p></div>}
+      ? <label className="mi-field"><span>Código de activación</span><input className="mi-code-input" required autoCapitalize="characters" autoComplete="off" spellCheck={false} maxLength={12} value={code} placeholder="ABCD-2346" onChange={(event) => setCode(event.target.value.toUpperCase())} /></label>
+      : <div className="mi-code-found" role="status"><span aria-hidden="true">✓</span><p><strong>Producto encontrado</strong><small>Código <b>{code}</b> · <button type="button" className="mi-inline-link" onClick={() => setEditingCode(true)}>Cambiar</button></small></p></div>}
     <div className={`mi-check${termsMissing ? " is-missing" : ""}`}>
       <input id="activar-terminos" type="checkbox" checked={terms} onChange={(event) => acceptTerms(event.target.checked)} aria-describedby={termsMissing ? "activar-terminos-falta" : undefined} />
-      <span><label htmlFor="activar-terminos">Acepto los </label><button type="button" className="mi-inline-link" onClick={() => setTermsOpen(true)}>términos</button><label htmlFor="activar-terminos"> y que la ficha será pública</label> · <button type="button" className="mi-inline-link is-soft" aria-expanded={showPublic} onClick={() => setShowPublic(!showPublic)}>Ver qué se muestra</button></span>
+      <span><label htmlFor="activar-terminos">Acepto los </label><button type="button" className="mi-inline-link" onClick={() => setTermsOpen(true)}>términos</button><label htmlFor="activar-terminos"> y que la página será pública al publicarla</label> · <button type="button" className="mi-inline-link is-soft" aria-expanded={showPublic} onClick={() => setShowPublic(!showPublic)}>Ver qué se muestra</button></span>
     </div>
-    {showPublic && <p className="mi-public-note">Solo lo que cargues en la ficha: foto, nombre, información de la mascota y los teléfonos elegidos para que puedan avisarte. Tu email no se publica.</p>}
+    {showPublic && <p className="mi-public-note">Solo se muestra lo que cargues en la página, como nombre, foto y medios de contacto. El email de tu cuenta no se publica salvo que vos lo agregues como dato visible.</p>}
     {termsMissing && <p id="activar-terminos-falta" className="mi-check-error" role="alert">Necesitás aceptar los términos para continuar.</p>}
     <TermsSheet open={termsOpen} onClose={() => setTermsOpen(false)} onAccept={() => acceptTerms(true)} />
     {error && <p className="mi-error" role="alert">{error}</p>}

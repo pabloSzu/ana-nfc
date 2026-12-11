@@ -9,9 +9,16 @@ type Point = { x: number; y: number };
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 const middle = (a: Point, b: Point) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
 
-export default function PetPhotoAdjust({ src, initial, onApply, onCancel }: {
+// aspect y canvas son para la portada de la tarjeta personal: un marco ancho (ancho / alto) y la
+// foto dibujada en un lienzo más alto que el marco y centrado (canvas = alto del lienzo / alto del
+// marco), igual que .contact-hero-photo-canvas. Sin ellos, el marco cuadrado de siempre.
+export default function PetPhotoAdjust({ src, initial, frameRadius, aspect, canvas, title = "Ajustar foto", onApply, onCancel }: {
   src: string;
   initial: PetPhotoPlacement;
+  frameRadius?: string | number;
+  aspect?: number;
+  canvas?: number;
+  title?: string;
   onApply: (placement: PetPhotoPlacement) => void;
   onCancel: () => void;
 }) {
@@ -84,7 +91,7 @@ export default function PetPhotoAdjust({ src, initial, onApply, onCancel }: {
     setPlacement({
       zoom,
       x: clamp(start.x - (center.x - startCenter.x) / bounds.width * sensitivity),
-      y: clamp(start.y - (center.y - startCenter.y) / bounds.height * sensitivity),
+      y: clamp(start.y - (center.y - startCenter.y) / (bounds.height * (canvas || 1)) * sensitivity),
     });
   }
 
@@ -97,11 +104,16 @@ export default function PetPhotoAdjust({ src, initial, onApply, onCancel }: {
 
   return <div className="pet-photo-backdrop" onPointerDown={(event) => { if (event.target === event.currentTarget) onCancel(); }}>
     <div ref={dialogRef} className="pet-photo-dialog" role="dialog" aria-modal="true" aria-labelledby="pet-photo-title">
-      <header><div><h2 id="pet-photo-title">Ajustar foto</h2><p>Mové la foto con un dedo. Para acercarla, pellizcá con dos dedos o usá la barra de zoom.</p></div><button ref={closeRef} type="button" onClick={onCancel} aria-label="Cerrar sin aplicar">×</button></header>
-      <div className="pet-photo-crop" role="img" aria-label="Vista previa del encuadre"
+      <header><div><h2 id="pet-photo-title">{title}</h2><p>Mové la foto con un dedo. Para acercarla, pellizcá con dos dedos o usá la barra de zoom.</p></div><button ref={closeRef} type="button" onClick={onCancel} aria-label="Cerrar sin aplicar">×</button></header>
+      <div className={`pet-photo-crop${aspect ? " is-wide" : ""}`} role="img" aria-label="Vista previa del encuadre" style={{ borderRadius: frameRadius, ...(aspect ? { aspectRatio: String(aspect) } : {}) }}
         onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onWheel={wheel}>
-        {/* eslint-disable-next-line @next/next/no-img-element -- vista previa local o imagen subida por el usuario */}
-        <img src={src} alt="" draggable={false} style={imageStyle} />
+        {canvas
+          ? <div className="pet-photo-canvas" style={{ height: `${canvas * 100}%` }}>
+            {/* eslint-disable-next-line @next/next/no-img-element -- vista previa local o imagen subida por el usuario */}
+            <img src={src} alt="" draggable={false} style={imageStyle} />
+          </div>
+          // eslint-disable-next-line @next/next/no-img-element -- vista previa local o imagen subida por el usuario
+          : <img src={src} alt="" draggable={false} style={imageStyle} />}
       </div>
       <label className="pet-photo-zoom"><span>Zoom</span><strong>{Math.round(placement.zoom * 100)}%</strong><input type="range" min="1" max="2.5" step="0.01" value={placement.zoom} onChange={(event) => setPlacement((current) => ({ ...current, zoom: Number(event.target.value) }))} /></label>
       <p className="pet-photo-tip">La vista previa muestra exactamente cómo quedará en la ficha.</p>

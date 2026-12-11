@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { revalidateLandingPage } from "@/lib/landing-cache";
 import { buttonsMissingLink } from "@/lib/business-templates";
 import { parseButtonExtra } from "@/lib/button-extras";
@@ -43,12 +44,6 @@ async function auth() {
   return { supabase, user: { id: userId } };
 }
 
-async function ownedLanding(landingId: string, userId: string) {
-  const supabase = await createClient();
-  const { data, error } = await supabase.from("landings").select("id,slug,template_name").eq("id", landingId).eq("owner_id", userId).maybeSingle();
-  return { supabase, data, error };
-}
-
 const validTypes = ["promo", "info", "whatsapp", "instagram", "tiktok", "facebook", "linkedin", "website", "email", "phone", "maps", "review", "youtube", "spotify", "mercadopago", "calendar", "telegram", "cv", "url"];
 
 const validFontsIdentity = ["modern", "classic", "friendly", "minimal"];
@@ -77,16 +72,31 @@ export async function saveDesignStyle(fd: FormData) {
   const { user } = await auth();
   const landingId = String(fd.get("landing_id") || "");
   const requestedReturnTo = String(fd.get("return_to") || "");
-  const returnTo = requestedReturnTo === "/admin" || requestedReturnTo.startsWith(`/admin/landings/${landingId}/`)
-    ? requestedReturnTo
+  const cardPath = `/mi/tarjeta/${landingId}`;
+  const ownerMode = requestedReturnTo === cardPath || requestedReturnTo === `${cardPath}?diseno=1` || requestedReturnTo === "/mi";
+  const returnTo = ownerMode ? requestedReturnTo
+    : requestedReturnTo === "/admin" || requestedReturnTo.startsWith(`/admin/landings/${landingId}/`) ? requestedReturnTo
     : `/admin/landings/${landingId}/editor-v2`;
-  const saveFail = (message: string): never => redirect(`${returnTo}?error=${encodeURIComponent(message)}`);
-  const { supabase, data: landing, error: landingError } = await ownedLanding(landingId, user.id);
+  const separator = returnTo.includes("?") ? "&" : "?";
+  const saveFail = (message: string): never => redirect(`${returnTo}${separator}error=${encodeURIComponent(message)}`);
+  const supabase = await createClient();
+  const landingLookup = ownerMode
+    ? supabase.from("landings").select("id,slug,template_name,client_id,business_type").eq("id", landingId).maybeSingle()
+    : supabase.from("landings").select("id,slug,template_name,client_id,business_type").eq("id", landingId).eq("owner_id", user.id).maybeSingle();
+  const { data: landing, error: landingError } = await landingLookup;
   if (landingError) saveFail(landingError.message);
-  if (!landing) saveFail("Landing inexistente o sin permisos.");
+  if (!landing) return saveFail("Landing inexistente o sin permisos.");
+  if (ownerMode) {
+    if (landing.business_type !== "contact" || !landing.client_id) saveFail("Esta tarjeta no se puede editar desde tu cuenta.");
+    const { data: member } = await supabase.from("client_members").select("client_id").eq("client_id", landing.client_id).eq("user_id", user.id).maybeSingle();
+    if (!member) saveFail("Esta tarjeta no pertenece a tu cuenta.");
+  }
+  // Los miembros leen por RLS pero no escriben tablas directamente. Despues de comprobar la
+  // membresia usamos el cliente de servidor para persistir solo los campos del editor.
+  const database = ownerMode ? createAdminClient() : supabase;
   const businessName = String(fd.get("business_name") || "").trim();
   if (!businessName) saveFail("El nombre de la landing es obligatorio.");
-  const businessType = String(fd.get("business_type") || "custom");
+  const businessType = ownerMode ? "contact" : String(fd.get("business_type") || "custom");
   if (!businessProfiles.some((profile) => profile.value === businessType)) saveFail("Tipo de página inválido.");
   let requestedButtons: Array<Record<string, unknown>> = [];
   try {
@@ -190,10 +200,11 @@ export async function saveDesignStyle(fd: FormData) {
   if (backgroundImageUrl !== undefined) landingUpdate.background_image_url = backgroundImageUrl;
   if (logoImageUrl !== undefined) landingUpdate.logo_url = logoImageUrl;
   if (coverImageUrl !== undefined) landingUpdate.cover_image_url = coverImageUrl;
-  const { error } = await supabase.from("landings").update(landingUpdate).eq("id", landingId).eq("owner_id", user.id);
+  const updateQuery = database.from("landings").update(landingUpdate).eq("id", landingId);
+  const { error } = ownerMode ? await updateQuery : await updateQuery.eq("owner_id", user.id);
   if (error) saveFail(error.message);
 
-  const { data: existing, error: existingError } = await supabase
+  const { data: existing, error: existingError } = await database
     .from("actions")
     .select("id,enabled")
     .eq("landing_id", landingId);
@@ -270,13 +281,15 @@ export async function saveDesignStyle(fd: FormData) {
   // toUpdate solo admite ids que están en existingIds, y esa lista se leyó filtrando por esta
   // landing. Un id de otra landing no llega hasta acá.
   const [updated, inserted, deleted] = await Promise.all([
-    toUpdate.length ? supabase.from("actions").upsert(toUpdate, { onConflict: "id" }) : null,
-    toInsert.length ? supabase.from("actions").insert(toInsert) : null,
-    removableIds.length ? supabase.from("actions").delete().eq("landing_id", landingId).in("id", removableIds) : null,
+    toUpdate.length ? database.from("actions").upsert(toUpdate, { onConflict: "id" }) : null,
+    toInsert.length ? database.from("actions").insert(toInsert) : null,
+    removableIds.length ? database.from("actions").delete().eq("landing_id", landingId).in("id", removableIds) : null,
   ]);
   const failed = [updated, inserted, deleted].find((result) => result?.error);
   if (failed?.error) saveFail(failed.error.message);
   revalidatePath(`/admin/landings/${landingId}/editor-v2`);
+  revalidatePath(`/mi/tarjeta/${landingId}`);
+  revalidatePath("/mi");
   revalidatePath("/admin");
   // La página pública guarda los datos de la landing en caché 5 minutos (app/[slug]/page.tsx),
   // así una tarjeta escaneada carga rápido. Sin esta línea, cada cambio guardado tardaba hasta
@@ -286,5 +299,5 @@ export async function saveDesignStyle(fd: FormData) {
   // Se guarda igual, pero si quedaron botones sin link se avisa (no se publican hasta completarlos).
   const missing = businessType === "contact" || landing?.template_name ? 0 : buttonsMissingLink(requestedButtons.map((button) => ({ type: String(button.type || ""), url: String(button.url || "") }))).length;
   const savedMessage = missing ? `Cambios guardados · ${missing === 1 ? "1 botón sigue" : `${missing} botones siguen`} sin link` : "Cambios guardados";
-  redirect(`${returnTo}?saved=${encodeURIComponent(savedMessage)}`);
+  redirect(`${returnTo}${separator}saved=${encodeURIComponent(savedMessage)}`);
 }

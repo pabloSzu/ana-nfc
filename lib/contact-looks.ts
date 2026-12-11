@@ -1,0 +1,11 @@
+// Las plantillas de tarjeta personal: las usa el editor avanzado (editor-v2) y el editor simple del
+// dueño (/mi/tarjeta). Cada una fija colores, letras, forma de la foto y presentación.
+export const CONTACT_LOOKS = [
+  { id: "essential", name: "Esencial", description: "Cálida y directa; tus datos son protagonistas.", layout: "card", accent: "#343d31", backdrop: "#e9eae2", surface: "#faf7ef", ink: "#243028", secondary: "#47505f", font: "modern", size: 28, weight: 700, avatarSize: 104, shape: "round", initials: "one", actions: "shortcuts" },
+  { id: "editorial", name: "Editorial", description: "Tipografía con carácter y retrato integrado.", layout: "card", accent: "#46372f", backdrop: "#e9e3dc", surface: "#f3efea", ink: "#433b35", secondary: "#665f59", font: "domine", size: 38, weight: 500, avatarSize: 104, shape: "square", initials: "one", actions: "shortcuts" },
+  { id: "professional", name: "Profesional", description: "Ficha ordenada para trabajo y servicios.", layout: "document", accent: "#163b49", backdrop: "#e8eff0", surface: "#ffffff", ink: "#202637", secondary: "#47505f", font: "manrope", size: 28, weight: 700, avatarSize: 80, shape: "round", initials: "one", actions: "details" },
+  { id: "studio", name: "Estudio", description: "Azul intenso, retrato y composición creativa.", layout: "card", accent: "#153bb3", backdrop: "#e8e5df", surface: "#fbf8f2", ink: "#102f94", secondary: "#30416c", font: "manrope", size: 40, weight: 800, avatarSize: 136, shape: "sharp", initials: "two", actions: "shortcuts" },
+  { id: "monogram", name: "Monograma", description: "Verde profundo y presencia, incluso sin foto.", layout: "card", accent: "#173c30", backdrop: "#e5dfd0", surface: "#f8f4e9", ink: "#173c30", secondary: "#756345", font: "classic", size: 37, weight: 500, avatarSize: 136, shape: "sharp", initials: "two", actions: "shortcuts" },
+  { id: "impact", name: "Impacto", description: "Oscura, moderna y con acentos vibrantes.", layout: "card", accent: "#c8f244", backdrop: "#06111f", surface: "#0d2037", ink: "#f6f8fb", secondary: "#b7c6da", font: "manrope", size: 38, weight: 800, avatarSize: 136, shape: "square", initials: "two", actions: "details" },
+] as const;
+export type ContactLook = (typeof CONTACT_LOOKS)[number];

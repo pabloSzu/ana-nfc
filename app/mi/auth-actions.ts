@@ -23,7 +23,7 @@ const TOO_MANY = "Hiciste muchos intentos seguidos. Esperá unos minutos y prob�
 function friendly(message: string): string {
   if (/rate limit|security purposes|seconds/i.test(message)) return "Mandamos muchos códigos seguidos. Esperá un minuto y probá de nuevo.";
   if (/expired|invalid/i.test(message)) return "El código no es correcto o ya venció. Revisalo o pedí uno nuevo.";
-  if (/signups not allowed|not allowed|not found/i.test(message)) return "Ese email no tiene una chapita. Para entrar por primera vez, activá tu chapita con el código de la tarjetita.";
+  if (/signups not allowed|not allowed|not found/i.test(message)) return "Ese email todavía no tiene productos activados. Para entrar por primera vez, usá el código que recibiste.";
   return "No pudimos mandar el código. Probá de nuevo en un rato.";
 }
 
@@ -81,17 +81,18 @@ export async function verifyLoginCode(email: string, token: string): Promise<Act
 }
 
 export async function checkTagCode(code: string): Promise<ActionResult> {
-  if (!normalizeCode(code)) return { ok: false, error: "Escribí el código de la tarjetita." };
+  if (!normalizeCode(code)) return { ok: false, error: "Escribí el código de activación." };
   const valid = await codeIsValid(code);
   if (valid === "ok") return { ok: true };
   if (valid === "limit") return { ok: false, error: TOO_MANY };
   if (valid === "error") return { ok: false, error: "No pudimos revisar el código. Probá de nuevo." };
-  return { ok: false, error: "Ese código no existe o ya se usó. Revisá la tarjetita de tu chapita." };
+  return { ok: false, error: "Ese código no existe o ya se usó. Revisá el código que vino con tu producto." };
 }
 
-// Ya con la sesión iniciada: la chapita pasa a ser de este usuario y se abre su editor.
+// Ya con la sesion iniciada: el producto pasa a ser de este usuario y se abre el editor que
+// corresponde. El mismo codigo seguro sirve para chapitas y tarjetas personales.
 export async function activateTag(code: string, acceptedTerms: boolean): Promise<ActionResult> {
-  if (!acceptedTerms) return { ok: false, error: "Para activar la chapita tenés que aceptar los términos." };
+  if (!acceptedTerms) return { ok: false, error: "Para activar el producto tenés que aceptar los términos." };
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("activate_tag", { p_code: normalizeCode(code), p_terms_version: TERMS_VERSION });
   if (error) {
@@ -99,12 +100,12 @@ export async function activateTag(code: string, acceptedTerms: boolean): Promise
     if (/sin_sesion/.test(error.message)) return { ok: false, error: "Se cerró tu sesión. Volvé a poner tu email." };
     if (/cuenta_staff/.test(error.message)) return { ok: false, error: "La cuenta administradora no puede activar chapitas. Usá el email del comprador." };
     console.error("activate_tag falló", error.message);
-    return { ok: false, error: "No pudimos activar la chapita. Probá de nuevo." };
+    return { ok: false, error: "No pudimos activar el producto. Probá de nuevo." };
   }
   if (!data) return { ok: false, error: "Ese código no existe o ya se usó." };
   revalidatePath("/mi");
-  // Sin aviso: el editor arranca en "Paso 1 de 3", que ya dice qué sigue.
-  redirect(`/mi/chapita/${data}`);
+  const { data: activated } = await supabase.from("landings").select("business_type").eq("id", data).maybeSingle();
+  redirect(activated?.business_type === "contact" ? `/mi/tarjeta/${data}` : `/mi/chapita/${data}`);
 }
 
 // "No soy yo": en /activar con la sesión de otra persona abierta (por ejemplo, la del celular de

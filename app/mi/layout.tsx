@@ -8,26 +8,27 @@ import { FiMessageCircle } from "react-icons/fi";
 import AccountMenu from "./account-menu";
 import "../globals.css";
 import "./mi.css";
+import "./mi-products.css";
 
 export const metadata: Metadata = {
-  title: "Mi chapita · BIONFC",
+  title: "Mi BIONFC",
   robots: { index: false, follow: false },
 };
 
-// Panel de los dueños de chapitas: aparte del Admin, sin nada de sus herramientas.
+// Panel de clientes: aparte del Admin, sin herramientas internas del staff.
 export default async function OwnerLayout({ children }: { children: ReactNode }) {
   const supabase = await createClient();
   const { data: claims } = await supabase.auth.getClaims();
   const email = (claims?.claims as { email?: string } | undefined)?.email;
   return <div className="mi-shell">
     <header className="mi-top">
-      <Link href="/mi" className="mi-brand" aria-label="Mis chapitas"><BioNFCLogo /></Link>
+      <Link href="/mi" className="mi-brand" aria-label="Mi BIONFC"><BioNFCLogo /></Link>
       {email && <AccountMenu email={email} />}
     </header>
     <div className="mi-content">{children}</div>
     {/* Abajo, lo que el dueño puede necesitar: dónde pedir ayuda. */}
     <footer className="mi-footer">
-      <a className="mi-help" href={`${CONTACT_WHATSAPP}?text=${encodeURIComponent("Hola, necesito ayuda con mi chapita BIONFC")}`} target="_blank" rel="noopener noreferrer">
+      <a className="mi-help" href={`${CONTACT_WHATSAPP}?text=${encodeURIComponent("Hola, necesito ayuda con mi producto BIONFC")}`} target="_blank" rel="noopener noreferrer">
         <span className="mi-help-icon" aria-hidden="true"><FiMessageCircle /></span>
         <span className="mi-help-copy"><strong>¿Necesitás ayuda?</strong><small>Te respondemos por WhatsApp</small></span>
         <b>Escribinos</b>

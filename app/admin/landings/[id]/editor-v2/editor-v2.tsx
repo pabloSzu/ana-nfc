@@ -4,7 +4,7 @@ import Link from "next/link";
 import LandingSeparator from "@/components/landing-separator";
 import { startTransition, useEffect, useMemo, useRef, useState, type CSSProperties, type Dispatch, type FormEvent, type MouseEvent, type ReactNode, type RefObject, type SetStateAction } from "react";
 import { ActionTypeIcon, hasCustomActionIcon } from "@/components/action-icons";
-import { FiLink } from "react-icons/fi";
+import { FiArrowLeft, FiChevronRight, FiEye, FiLink } from "react-icons/fi";
 import { IconEye, IconQrCode } from "@/components/icons";
 import DeleteLandingButton from "@/app/admin/delete-landing-button";
 import LandingRenderer, { LandingPhotoBackground, type LandingEditControls } from "@/components/landing-renderer";
@@ -28,6 +28,7 @@ import { createClient as createBrowserClient } from "@/lib/supabase/client";
 import PendingSubmitButton from "@/components/pending-submit-button";
 import { effectiveRedirect, planOf, planStatus } from "@/lib/landing-plan";
 import { firstButtonLink } from "@/lib/landing-fallback";
+import { CONTACT_LOOKS, type ContactLook } from "@/lib/contact-looks";
 
 type ButtonItem = { id: string; type: string; title: string; subtitle: string; url: string; message: string; icon: string; icon_url: string; icon_fit: "contain" | "cover"; icon_scale: number; icon_background_color: string; background_color: string; background_gradient_to: string; text_color: string; use_auto_color: boolean; position: number; extra: ButtonExtra };
 type LandingDraft = {
@@ -38,6 +39,19 @@ type LandingDraft = {
   cover_image_url?: string | null; coverStyle: CoverStyle;
 };
 type Panel = "templates" | "buttons" | "background" | "cover" | "settings" | "contact" | "contact-design" | "contact-name" | "contact-role" | "contact-company" | "socials" | "distribution" | "title" | "subtitle" | "logo" | "add" | { buttonId: string } | null;
+const OWNER_EDITOR_SECTIONS = [
+  { title: "Apariencia", rows: [
+    { panel: "templates", title: "Plantillas", note: "Cambiá el estilo general." },
+    { panel: "contact-design", title: "Colores y estilo", note: "Personalizá la tarjeta y sus botones." },
+    { panel: "cover", title: "Portada", note: "Elegí una foto o un fondo para el encabezado." },
+    { panel: "background", title: "Fondo exterior", note: "Ajustá lo que rodea la tarjeta." },
+    { panel: "distribution", title: "Distribución", note: "Elegí cómo se acomodan los datos y enlaces." },
+  ] },
+  { title: "Perfil y contacto", rows: [
+    { panel: "contact", title: "Datos de la tarjeta", note: "Nombre, profesión y formas de contacto." },
+    { panel: "logo", title: "Foto de perfil", note: "Foto, encuadre y forma del marco." },
+  ] },
+] as const;
 type BackgroundTab = "color" | "gradient" | "image";
 type DeviceMode = "small" | "standard" | "large";
 type SaveAction = (formData: FormData) => void | Promise<void>;
@@ -85,15 +99,7 @@ function useDismissibleFontPicker(open: boolean, setOpen: Dispatch<SetStateActio
   }, [buttonRef, open, setOpen]);
   return rootRef;
 }
-const CONTACT_LOOKS = [
-  { id: "essential", name: "Esencial", description: "Cálida y directa; tus datos son protagonistas.", layout: "card", accent: "#343d31", backdrop: "#e9eae2", surface: "#faf7ef", ink: "#243028", secondary: "#47505f", font: "modern", size: 28, weight: 700, avatarSize: 104, shape: "round", initials: "one", actions: "shortcuts" },
-  { id: "editorial", name: "Editorial", description: "Tipografía con carácter y retrato integrado.", layout: "card", accent: "#46372f", backdrop: "#e9e3dc", surface: "#f3efea", ink: "#433b35", secondary: "#665f59", font: "domine", size: 38, weight: 500, avatarSize: 104, shape: "square", initials: "one", actions: "shortcuts" },
-  { id: "professional", name: "Profesional", description: "Ficha ordenada para trabajo y servicios.", layout: "document", accent: "#163b49", backdrop: "#e8eff0", surface: "#ffffff", ink: "#202637", secondary: "#47505f", font: "manrope", size: 28, weight: 700, avatarSize: 80, shape: "round", initials: "one", actions: "details" },
-  { id: "studio", name: "Estudio", description: "Azul intenso, retrato y composición creativa.", layout: "card", accent: "#153bb3", backdrop: "#e8e5df", surface: "#fbf8f2", ink: "#102f94", secondary: "#30416c", font: "manrope", size: 40, weight: 800, avatarSize: 136, shape: "sharp", initials: "two", actions: "shortcuts" },
-  { id: "monogram", name: "Monograma", description: "Verde profundo y presencia, incluso sin foto.", layout: "card", accent: "#173c30", backdrop: "#e5dfd0", surface: "#f8f4e9", ink: "#173c30", secondary: "#756345", font: "classic", size: 37, weight: 500, avatarSize: 136, shape: "sharp", initials: "two", actions: "shortcuts" },
-  { id: "impact", name: "Impacto", description: "Oscura, moderna y con acentos vibrantes.", layout: "card", accent: "#c8f244", backdrop: "#06111f", surface: "#0d2037", ink: "#f6f8fb", secondary: "#b7c6da", font: "manrope", size: 38, weight: 800, avatarSize: 136, shape: "square", initials: "two", actions: "details" },
-] as const;
-type ContactLook = (typeof CONTACT_LOOKS)[number];
+
 
 function contactLookPatch(draft: LandingDraft, look: ContactLook): Partial<LandingDraft> {
   return {
@@ -180,9 +186,10 @@ function logoTreatmentPatch(treatment: LogoTreatment, templateId = "minimal"): P
   return { treatment, shape: "round", borderWidth: 3, borderColor: templateId === "glass" ? "#2c2c33" : "#ffffff", shadow: "soft", backgroundMode: "auto" };
 }
 
-export default function EditorV2({ landing, initialButtons, templates = [], isTemplate = false, newlyCreatedContact = false, saveAction, publishAction, deleteLandingAction }: { landing: LandingDraft; initialButtons: ButtonItem[]; templates?: BusinessTemplate[]; isTemplate?: boolean; newlyCreatedContact?: boolean; saveAction: SaveAction; publishAction: SaveAction; deleteLandingAction: SaveAction }) {
+export default function EditorV2({ landing, initialButtons, templates = [], isTemplate = false, newlyCreatedContact = false, ownerMode = false, saveAction, publishAction, deleteLandingAction }: { landing: LandingDraft; initialButtons: ButtonItem[]; templates?: BusinessTemplate[]; isTemplate?: boolean; newlyCreatedContact?: boolean; ownerMode?: boolean; saveAction: SaveAction; publishAction: SaveAction; deleteLandingAction?: SaveAction }) {
   // Una plantilla se edita igual que una página, pero no se publica: se vuelve a su panel.
-  const exitHref = isTemplate ? "/admin/plantillas" : "/admin";
+  const exitHref = ownerMode ? `/mi/tarjeta/${landing.id}` : isTemplate ? "/admin/plantillas" : "/admin";
+  const editorHref = ownerMode ? `${exitHref}?diseno=1` : `/admin/landings/${landing.id}/editor-v2`;
   const [draft, setDraft] = useState(landing);
   const [buttons, setButtons] = useState(initialButtons);
   const [panel, setPanel] = useState<Panel>(landing.business_type === "contact" && !newlyCreatedContact ? null : "templates");
@@ -245,6 +252,14 @@ export default function EditorV2({ landing, initialButtons, templates = [], isTe
   useEffect(() => {
     panelRef.current?.scrollTo({ top: 0 });
   }, [panel]);
+
+  const ownerFocus = useRef<HTMLHeadingElement>(null);
+  const ownerStarted = useRef(false);
+  useEffect(() => {
+    if (!ownerMode || !window.matchMedia("(max-width: 840px)").matches) return;
+    if (ownerStarted.current) ownerFocus.current?.focus({ preventScroll: true });
+    else ownerStarted.current = true;
+  }, [ownerMode, panel, preview]);
 
   // Clicking the element whose panel is ALREADY open used to do nothing at all: setPanel with
   // the same value bails out of a re-render, so the effect above never re-ran and a panel you'd
@@ -704,6 +719,15 @@ export default function EditorV2({ landing, initialButtons, templates = [], isTe
     setDirty(true);
   }
 
+  function moveOwnerLink(id: string, direction: -1 | 1) {
+    const index = buttons.findIndex(button => button.id === id);
+    const target = index + direction;
+    if (index < 0 || target < 0 || target >= buttons.length) return;
+    commitDiscrete();
+    lastDragTargetIndex.current = null;
+    reorderButton(id, target);
+  }
+
   function updateDrag(clientX: number, clientY: number, draggedId: string) {
     const element = buttonElements.current.get(draggedId);
     if (element) {
@@ -888,7 +912,7 @@ export default function EditorV2({ landing, initialButtons, templates = [], isTe
     const formData = new FormData(form);
     formData.delete("cv_file");
     formData.set("buttons", JSON.stringify(buttons.map((button) => button.type === "cv" ? { ...button, url: publicUrl } : button)));
-    formData.set("return_to", submitter?.name === "return_to" ? submitter.value : `/admin/landings/${draft.id}/editor-v2`);
+    formData.set("return_to", submitter?.name === "return_to" ? submitter.value : editorHref);
     startTransition(async () => {
       try { await saveAction(formData); }
       finally { setCvUploading(false); setSaving(false); }
@@ -910,7 +934,7 @@ export default function EditorV2({ landing, initialButtons, templates = [], isTe
   }
 
   return (
-    <main className={`v2-shell${draft.business_type === "contact" ? " is-contact-editor" : ""}${isTemplate ? " is-template" : ""}`}>
+    <main className={`v2-shell${draft.business_type === "contact" ? " is-contact-editor" : ""}${isTemplate ? " is-template" : ""}${ownerMode ? " is-owner-editor" : ""}`}>
       <form id="v2-save" action={saveAction} onSubmit={handleSaveSubmit}>
         <input type="hidden" name="landing_id" value={draft.id} />
         <input type="hidden" name="business_name" value={draft.business_name} /><input type="hidden" name="description" value={draft.description || ""} />
@@ -944,13 +968,54 @@ export default function EditorV2({ landing, initialButtons, templates = [], isTe
         </div>
         {!isTemplate && <button className="v2-ghost" type="button" onClick={() => { setPanel(draft.business_type === "contact" ? "settings" : panel === "settings" ? null : "settings"); setPreview(false); }}>{draft.business_type === "contact" ? "Publicar" : "Ajustes"}</button>}
         <button className="v2-ghost" type="button" onClick={() => { setPreview(!preview); setPanel(preview ? (window.innerWidth <= 840 || draft.business_type === "contact" ? null : "templates") : null); }}>{preview ? "Seguir editando" : "Vista previa"}</button>
-        <button className="v2-save" form="v2-save" type="submit" name="return_to" value={`/admin/landings/${draft.id}/editor-v2`} disabled={!dirty || cvUploading || Boolean(iconUploadingId) || saving} aria-busy={saving || Boolean(iconUploadingId)}>{iconUploadingId ? "Subiendo ícono…" : cvUploading ? "Subiendo PDF…" : saving ? "Guardando…" : "Guardar cambios"}</button>
+        <button className="v2-save" form="v2-save" type="submit" name="return_to" value={editorHref} disabled={!dirty || cvUploading || Boolean(iconUploadingId) || saving} aria-busy={saving || Boolean(iconUploadingId)}>{iconUploadingId ? "Subiendo ícono…" : cvUploading ? "Subiendo PDF…" : saving ? "Guardando…" : "Guardar cambios"}</button>
       </header>
 
+      {ownerMode && <header className="v2-owner-bar">
+        <button className="v2-owner-back" type="button"
+          aria-label={preview ? "Volver a editar" : panel ? "Volver a las opciones" : "Volver a mi tarjeta"}
+          onClick={() => {
+            if (preview) setPreview(false);
+            else if (panel) setPanel(null);
+            else if (dirty) setLeaveOpen(true);
+            else location.assign(exitHref);
+          }}><FiArrowLeft aria-hidden="true" /></button>
+        <div><strong>{preview ? "Vista previa" : "Edición avanzada"}</strong><small aria-live="polite">{dirty ? "Cambios sin guardar" : draft.business_name}</small></div>
+        <button className="v2-owner-preview" type="button" aria-label={preview ? "Volver a editar" : "Vista previa"} aria-pressed={preview} onClick={() => setPreview(current => !current)}><FiEye aria-hidden="true" /></button>
+        <button className="v2-save" form="v2-save" type="submit" name="return_to" value={editorHref}
+          disabled={!dirty || cvUploading || Boolean(iconUploadingId) || saving}>{saving || cvUploading ? "Guardando…" : iconUploadingId ? "Subiendo…" : "Guardar"}</button>
+      </header>}
+
       <div className={`v2-workspace ${preview ? "is-preview" : ""} ${panel ? "has-panel" : ""} ${panel === "templates" && draft.business_type !== "contact" ? "is-templates" : ""}`}>
+        {ownerMode && !panel && !preview && <div className="v2-owner-menu">
+          <h1 ref={ownerFocus} tabIndex={-1}>¿Qué querés editar?</h1>
+          <button type="button" className="v2-owner-open-preview" onClick={() => setPreview(true)}><FiEye aria-hidden="true" /> Ver cómo queda mi tarjeta</button>
+          <div className="v2-owner-tools" data-tick={historyTick}>
+            <button type="button" disabled={pastRef.current.length === 0} onClick={undo}>↶ Deshacer</button>
+            <button type="button" disabled={futureRef.current.length === 0} onClick={redo}>↷ Rehacer</button>
+          </div>
+          {OWNER_EDITOR_SECTIONS.map(({ title, rows }) => <section key={title}>
+            <h2>{title}</h2>
+            {rows.map(row => <button key={row.panel} type="button" onClick={() => selectPanel(row.panel)}>
+              <span><strong>{row.title}</strong><small>{row.note}</small></span><FiChevronRight aria-hidden="true" />
+            </button>)}
+          </section>)}
+          <section>
+            <h2>Enlaces y redes</h2>
+            <button type="button" onClick={() => selectPanel("add")}><span><strong>Agregar un enlace</strong><small>Redes, web, portfolio o PDF.</small></span><FiChevronRight aria-hidden="true" /></button>
+            {buttons.length > 0 && <button type="button" onClick={() => selectPanel("buttons")}><span><strong>Estilo de los botones</strong></span><FiChevronRight aria-hidden="true" /></button>}
+            {buttons.map(button => <button key={button.id} type="button" onClick={() => selectPanel({ buttonId: button.id })}>
+              <span><strong>{button.title || "Enlace sin título"}</strong><small>Editar enlace</small></span><FiChevronRight aria-hidden="true" />
+            </button>)}
+          </section>
+          <section>
+            <h2>Publicación</h2>
+            <button type="button" onClick={() => selectPanel("settings")}><span><strong>Visibilidad de la tarjeta</strong></span><FiChevronRight aria-hidden="true" /></button>
+          </section>
+        </div>}
         {!preview && panel && <aside ref={panelRef} className="v2-panel" onClickCapture={revealExpandedSection}>
           <div className="v2-panel-head">
-            <div><span>{draft.business_type === "contact" ? "Tarjeta personal" : "Paso simple"}</span><h2>{draft.business_type === "contact" && typeof panel === "object" ? "Editar enlace" : draft.business_type === "contact" && panel === "logo" ? "Foto de perfil" : draft.business_type === "contact" && panel === "cover" ? "Portada de la tarjeta" : draft.business_type === "contact" && panel === "add" ? "Agregar un enlace" : draft.business_type === "contact" && panel === "settings" ? "Publicar tarjeta" : draft.business_type === "contact" && panel === "templates" ? "Elegí un diseño" : panelTitle(panel)}</h2></div>
+            <div><span>{draft.business_type === "contact" ? "Tarjeta personal" : "Paso simple"}</span><h2 ref={ownerMode ? ownerFocus : undefined} tabIndex={ownerMode ? -1 : undefined}>{draft.business_type === "contact" && typeof panel === "object" ? "Editar enlace" : draft.business_type === "contact" && panel === "logo" ? "Foto de perfil" : draft.business_type === "contact" && panel === "cover" ? "Portada de la tarjeta" : draft.business_type === "contact" && panel === "add" ? "Agregar un enlace" : draft.business_type === "contact" && panel === "settings" ? "Publicar tarjeta" : draft.business_type === "contact" && panel === "templates" ? "Elegí un diseño" : panelTitle(panel)}</h2></div>
             <button className="v2-panel-close" type="button" onClick={() => setPanel(null)}>×</button>
           </div>
           {draft.business_type === "contact" && panel === "templates" && <button type="button" className="v2-ghost v2-contact-return" onClick={() => setPanel("contact-design")}>← Volver a Diseño</button>}
@@ -962,7 +1027,7 @@ export default function EditorV2({ landing, initialButtons, templates = [], isTe
           {panel === "cover" && <CoverControls draft={draft} coverImage={coverImage} onChange={change} onCoverFile={(file) => openImageEditor("cover", file)} onAdjustCover={() => openImageEditor("cover")} onRemoveCover={removeContactCover} />}
           {panel === "distribution" && (draft.business_type === "contact" ? <ContactDistributionControls draft={draft} onChange={change} /> : <DistributionControls draft={draft} onZone={changeZone} />)}
           {panel === "socials" && <SocialControls linksOptional={isTemplate} links={draft.buttonZone.quickSocials || []} onChange={(quickSocials) => changeZone({ quickSocials })} filled={draft.buttonZone.quickSocialsFilled !== false} onFilled={(quickSocialsFilled) => changeZone({ quickSocialsFilled })} />}
-          {panel === "settings" && <SettingsControls draft={draft} buttons={buttons} dirty={dirty} onTypeChange={(business_type) => { if (draft.business_type !== business_type) { commitDiscrete(); patchDraft({ business_type }); } if (business_type === "contact") setPanel("contact"); }} publishAction={publishAction} deleteLandingAction={deleteLandingAction} />}
+          {panel === "settings" && <SettingsControls draft={draft} buttons={buttons} dirty={dirty} ownerMode={ownerMode} returnTo={editorHref} onTypeChange={(business_type) => { if (draft.business_type !== business_type) { commitDiscrete(); patchDraft({ business_type }); } if (business_type === "contact") setPanel("contact"); }} publishAction={publishAction} deleteLandingAction={deleteLandingAction} />}
           {panel === "contact" && <ContactControls {...contactControlsProps} />}
           {(panel === "contact-name" || panel === "contact-role" || panel === "contact-company") && <ContactTextControls field={panel.slice(8) as "name" | "role" | "company"} draft={draft} onChange={change} />}
           {panel === "title" && <TitleControls draft={draft} onChange={change} />}
@@ -974,10 +1039,15 @@ export default function EditorV2({ landing, initialButtons, templates = [], isTe
             setLogoPreview(null); setLogoRemoved(true); setDirty(true);
           }} />}
           {panel === "add" && <ActionCatalog onAdd={addButton} isContact={draft.business_type === "contact"} />}
+          {ownerMode && activeButton && buttons.length > 1 && <div className="v2-owner-tools v2-owner-link-order">
+            <button type="button" disabled={buttons[0]?.id === activeButton.id} onClick={() => moveOwnerLink(activeButton.id, -1)}>↑ Subir enlace</button>
+            <button type="button" disabled={buttons.at(-1)?.id === activeButton.id} onClick={() => moveOwnerLink(activeButton.id, 1)}>↓ Bajar enlace</button>
+          </div>}
           {activeButton && <ButtonControls button={activeButton} draft={draft} linksOptional={isTemplate} cvFileName={cvFileName} cvFileError={cvFileError} iconUploading={iconUploadingId === activeButton.id} iconUploadError={iconUploadError?.buttonId === activeButton.id ? iconUploadError.message : ""} onIconFile={(file) => uploadButtonIcon(activeButton.id, file)} onClearCvFile={clearSelectedCvFile} onChange={(patch) => { setIconUploadError(null); changeButton(activeButton.id, patch); }} onDelete={() => activeButton.type === "cv" ? removeCv() : deleteButton(activeButton.id)} />}
         </aside>}
 
         <section className="v2-stage">
+          {ownerMode && preview && <h2 className="sr-only" ref={ownerFocus} tabIndex={-1}>Vista previa de la tarjeta</h2>}
           <ThemeSceneLayer theme={editorTheme} />
           {preview ? <div className="v2-stage-toolbar preview-device-toolbar"><span>Probá distintos celulares</span><div className="v2-device-switcher">{DEVICE_OPTIONS.map((option) => <button key={option.id} type="button" className={device === option.id ? "active" : ""} aria-pressed={device === option.id} title={option.size} onClick={() => setDevice(option.id)}>{option.label}</button>)}</div></div> : null}
           <div className={`v2-phone ${preview ? `device-${device} has-browser-chrome` : "editor-phone"}`}>
@@ -1574,31 +1644,31 @@ function PublishCheck({ missing }: { missing: string[] }) {
   </div>;
 }
 
-function SettingsControls({ draft, buttons, dirty, onTypeChange, publishAction, deleteLandingAction }: { draft: LandingDraft; buttons: ButtonItem[]; dirty: boolean; onTypeChange: (type: string) => void; publishAction: SaveAction; deleteLandingAction: SaveAction }) {
+function SettingsControls({ draft, buttons, dirty, ownerMode, returnTo, onTypeChange, publishAction, deleteLandingAction }: { draft: LandingDraft; buttons: ButtonItem[]; dirty: boolean; ownerMode: boolean; returnTo: string; onTypeChange: (type: string) => void; publishAction: SaveAction; deleteLandingAction?: SaveAction }) {
   const isPublished = Boolean(draft.published);
   const missingLinks = draft.business_type === "contact" ? [] : buttonsMissingLink(buttons);
   const missingContact = draft.business_type === "contact" && !buttons.some((button) => ["phone", "email", "whatsapp"].includes(button.type) && button.url.trim());
   if (draft.business_type === "contact") return <div className="v2-fields">
     <div className="v2-contact-publish-status"><i className={isPublished ? "is-online" : ""} aria-hidden="true" /><div><strong>{isPublished ? "Tu tarjeta está publicada" : "Tu tarjeta está en borrador"}</strong><span>{isPublished ? "Quien tenga el enlace o escanee tu NFC puede verla." : "Solo vos podés verla hasta que la publiques."}</span></div></div>
-    <ManageNotice draft={draft} buttons={buttons} />
+    {!ownerMode && <ManageNotice draft={draft} buttons={buttons} />}
     <EditorSection title="Publicación" tone="green">
       <form action={publishAction}>
         <input type="hidden" name="id" value={draft.id} />
         <input type="hidden" name="published" value={String(!isPublished)} />
-        <input type="hidden" name="return_to" value={`/admin/landings/${draft.id}/editor-v2`} />
+        <input type="hidden" name="return_to" value={returnTo} />
         <PendingSubmitButton className="v2-save" style={{ width: "100%" }} pendingText={isPublished ? "Despublicando…" : "Publicando…"} disabled={!isPublished && (dirty || missingContact || missingLinks.length > 0)}>{isPublished ? "Despublicar tarjeta" : "Publicar tarjeta"}</PendingSubmitButton>
       </form>
       {!isPublished && dirty && <p className="v2-help" role="status">Primero guardá los cambios con el botón de arriba.</p>}
       {!isPublished && missingContact && <p className="v2-help" role="status">Agregá un teléfono, email o WhatsApp en Datos.</p>}
       {isPublished && <a className="v2-suggested" href={`/${draft.slug}`} target="_blank" rel="noreferrer"><IconEye /> Abrir tarjeta publicada</a>}
       {isPublished && <CopyButton text={`/${draft.slug}`} label="Copiar link de la tarjeta" />}
-      <Link className="v2-suggested" href={`/admin/landings/${draft.id}/qr`}><IconQrCode /> Ver código QR y NFC</Link>
+      {!ownerMode && <Link className="v2-suggested" href={`/admin/landings/${draft.id}/qr`}><IconQrCode /> Ver código QR y NFC</Link>}
     </EditorSection>
-    <details className="v2-contact-more"><summary>Más ajustes <span>Tipo de página y eliminación</span></summary><div className="v2-contact-more-body">
+    {!ownerMode && deleteLandingAction && <details className="v2-contact-more"><summary>Más ajustes <span>Tipo de página y eliminación</span></summary><div className="v2-contact-more-body">
       <p className="v2-help" style={{ margin: 0 }}>Cambiar a landing modifica la presentación, pero conserva tus datos y enlaces.</p>
       <button type="button" className="v2-ghost" onClick={() => onTypeChange("custom")}>Cambiar a landing de enlaces</button>
       <DeleteLandingButton action={deleteLandingAction} landingId={draft.id} label="Eliminar tarjeta" isContact />
-    </div></details>
+    </div></details>}
   </div>;
   return <div className="v2-fields">
     <div className="v2-brand">
@@ -1621,7 +1691,7 @@ function SettingsControls({ draft, buttons, dirty, onTypeChange, publishAction, 
     <a className="v2-suggested" href={`/${draft.slug}`} target="_blank" rel="noreferrer" style={{ display: "flex", alignItems: "center", gap: 8 }}><IconEye /> Ver {draft.business_type === "contact" ? "tarjeta" : "landing"} publicada</a>
     {isPublished && <CopyButton text={`/${draft.slug}`} label="Copiar link" />}
     <Link className="v2-suggested" href={`/admin/landings/${draft.id}/qr`} style={{ display: "flex", alignItems: "center", gap: 8 }}><IconQrCode /> Código QR para el tag NFC</Link>
-</EditorSection>    <DeleteLandingButton action={deleteLandingAction} landingId={draft.id} label={draft.business_type === "contact" ? "Eliminar tarjeta" : "Eliminar landing"} isContact={draft.business_type === "contact"} />
+</EditorSection>    {deleteLandingAction && <DeleteLandingButton action={deleteLandingAction} landingId={draft.id} label={draft.business_type === "contact" ? "Eliminar tarjeta" : "Eliminar landing"} isContact={draft.business_type === "contact"} />}
   </div>;
 }
 

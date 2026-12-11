@@ -1,0 +1,360 @@
+.mi-card-flow,
+.mi-product-cards,
+.mi-card-design {
+  --card-ink: #172b50;
+  --card-accent: #214fc0;
+  --card-blue: #1945ad;
+  --card-soft: #eaf1ff;
+  --card-border: #cddcf8;
+  color: var(--card-ink);
+}
+
+.mi-shell:has(.mi-card-flow, .mi-card-design) {
+  color: #172b50;
+  background: linear-gradient(160deg, #f7faff 0%, #e9f0ff 62%, #e1ebfd 100%);
+}
+
+.mi-shell:has(.mi-home .mi-product-cards) { background: #f8faff; }
+.mi-shell:has(.mi-home .mi-product-cards)::before,
+.mi-shell:has(.mi-home .mi-product-cards)::after { display: none; }
+
+.mi-product-section { margin-block: 24px; padding: clamp(12px, 4vw, 22px); border: 1px solid; border-radius: 24px; }
+.mi-product-cards { background: #edf3ff; border-color: var(--card-border); }
+.mi-product-pets { background: #fff1e6; border-color: #f1cfb5; color: #623619; }
+.mi-product-title { display: flex; gap: 10px; align-items: center; }
+.mi-product-title > svg { flex: none; width: 20px; height: 20px; }
+.mi-product-title h2 { margin: 0; font-size: clamp(17px, 4.5vw, 22px); line-height: 1.2; }
+.mi-home .mi-product-section .mi-pets { margin-top: 14px; }
+.mi-contact-list { display: grid; gap: 10px; margin: 14px 0 0; padding: 0; list-style: none; }
+.mi-contact-item { display: grid; gap: 12px; padding: 14px; border: 1px solid var(--card-border); border-radius: 16px; background: #fff; }
+.mi-contact-identity { display: flex; align-items: center; gap: 12px; min-width: 0; color: inherit; text-decoration: none; }
+.mi-contact-identity strong, .mi-contact-identity small { display: block; overflow-wrap: anywhere; }
+.mi-contact-identity small { color: #536684; }
+.mi-contact-avatar { display: grid; flex: none; place-items: center; width: 46px; height: 46px; overflow: hidden; border-radius: 14px; background: var(--card-soft); color: var(--card-accent); }
+.mi-contact-avatar svg { width: 24px; height: 24px; }
+.mi-contact-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.mi-contact-item-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.mi-contact-item-actions a { display: inline-flex; flex: 1 0 auto; min-height: 44px; align-items: center; justify-content: center; gap: 6px; padding: 6px 10px; border-radius: 10px; background: var(--card-soft); color: var(--card-blue); font-size: 14px; font-weight: 750; text-decoration: none; }
+
+.mi-card-flow { width: min(100%, 470px); text-align: left; }
+.mi-card-flow-nav { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 14px; }
+.mi-card-flow-nav a, .mi-card-flow-nav span { display: inline-flex; align-items: center; gap: 6px; color: var(--card-blue); font-size: 13px; font-weight: 750; }
+.mi-card-flow-nav a { min-height: 44px; text-decoration: none; }
+.mi-card-flow-nav span { padding: 6px 9px; border-radius: 8px; background: var(--card-soft); }
+.mi-card-step { margin: 0; color: var(--card-blue); font-size: 13px; font-weight: 750; }
+.mi-card-flow h1 { margin: 7px 0 16px; text-wrap: balance; }
+.mi-card-flow .mi-lead, .mi-card-flow .mi-hint { color: #455b7d; }
+.mi-card-flow .mi-card { gap: 14px; padding: clamp(15px, 5vw, 24px); border: 1px solid var(--card-border); box-shadow: 0 12px 30px #214fc014; background: #fff; }
+.mi-card-flow .mi-link, .mi-card-flow .pet-wizard-links button { color: var(--card-blue); min-height: 44px; }
+.mi-card-flow .mi-field input { min-height: 50px; border-color: var(--card-border); }
+.mi-card-flow .mi-field input:focus { border-color: var(--card-accent); box-shadow: 0 0 0 3px #214fc024; }
+.mi-card-flow .mi-button, .mi-card-flow .pet-photo-actions .pet-editor-save {
+  background: var(--card-accent);
+  color: #fff;
+  box-shadow: 0 6px 16px #214fc032;
+}
+.mi-card-flow .mi-button { width: 100%; min-height: 52px; padding: 10px 12px; text-align: center; }
+.mi-card-public-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.mi-card-public-actions :is(a, button) { flex: 1 1 auto; min-height: 44px; }
+.mi-card-workspace, .mi-card-controls { min-width: 0; }
+.mi-live-card { display: grid; grid-template-columns: minmax(108px, 37%) minmax(0, 1fr); align-items: center; gap: 12px; margin: 0 0 16px; padding: 12px; border: 1px solid var(--card-border); border-radius: 19px; background: var(--card-soft); }
+.mi-live-card-window { height: auto; aspect-ratio: 10 / 17; min-height: 0; overflow: hidden; border: 4px solid #182b4a; border-radius: 16px; background: #fff; box-shadow: 0 7px 18px #172b5026; }
+.mi-live-card-canvas { position: relative; width: 100%; height: 100%; overflow: hidden auto; overscroll-behavior-y: auto; }
+.mi-live-card-canvas .public.is-contact { min-height: 0; }
+.mi-live-card-summary { display: grid; justify-items: start; gap: 5px; min-width: 0; }
+.mi-live-card-summary > strong { font-size: clamp(15px, 5vw, 21px); line-height: 1.15; overflow-wrap: anywhere; }
+.mi-card-state { display: inline-flex; align-items: center; gap: 6px; color: #455b7d; font-size: 13px; font-weight: 700; }
+.mi-card-state::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.mi-card-state.is-live { color: #207544; }
+.mi-live-card-summary .mi-card-quiet { justify-content: flex-start; padding: 4px 0; text-align: left; }
+.mi-card-large-preview { width: min(100% - 20px, 470px); max-height: min(92dvh, 850px); margin: auto; padding: 0; border: 1px solid var(--card-border); border-radius: 20px; color: var(--card-ink); }
+.mi-card-large-preview::backdrop { background: #152642ba; }
+.mi-card-large-preview header { position: sticky; z-index: 6; top: 0; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 5px 14px; background: #fff; }
+.mi-card-large-preview .public.is-contact { min-height: 0; }
+.mi-card-edit-bar { position: sticky; top: 0; z-index: 4; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 7px; padding: 3px 0 9px; border-bottom: 1px solid var(--card-border); background: #fff; text-align: center; }
+.mi-card-edit-bar strong { font-size: clamp(12px, 4vw, 15px); line-height: 1.15; }
+.mi-card-edit-bar button { min-height: 44px; padding: 4px 6px; border: 0; border-radius: 10px; background: transparent; color: var(--card-blue); font: inherit; font-size: 13px; font-weight: 750; cursor: pointer; }
+.mi-card-edit-bar button.is-save { padding-inline: 10px; background: var(--card-accent); color: #fff; }
+.mi-card-edit-bar button:disabled { opacity: .5; cursor: default; }
+.mi-card-flow .pet-wizard-progress { margin: 0 0 16px; background: #d8e4fb; }
+.mi-shell .mi-card-flow .pet-wizard-progress span { background: var(--card-accent); }
+.mi-card-flow .pet-wizard-photo { background: var(--card-soft); border-color: #a6bdf1; color: var(--card-blue); }
+.mi-card-flow .pet-wizard-photo svg { width: 25px; height: 25px; }
+.mi-card-flow .pet-photo-zoom input { accent-color: var(--card-accent); }
+.mi-card-flow .pet-photo-zoom strong { color: var(--card-blue); }
+.mi-card-flow :is(a, button, summary):focus-visible,
+.mi-card-design :is(a, button):focus-visible { outline: 3px solid #3564d6; outline-offset: 3px; }
+
+.mi-card-option, .mi-card-quiet { font: inherit; cursor: pointer; }
+.mi-card-option { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 10px 12px; border: 1px solid var(--card-border); border-radius: 14px; background: var(--card-soft); color: var(--card-blue); text-align: left; text-decoration: none; }
+.mi-card-flow > .mi-card-option { margin-top: 14px; }
+.mi-card-option strong, .mi-card-option small { display: block; }
+.mi-card-option small { color: #455b7d; }
+.mi-card-tools { display: grid; gap: 9px; border-top: 1px solid var(--card-border); padding-top: 14px; }
+.mi-card-tools h2 { margin: 0 0 3px; font-size: 17px; }
+.mi-card-looks { min-width: 0; margin: 0; border: 0; padding: 0; }
+.mi-card-looks legend { margin-bottom: 12px; font-size: 15px; font-weight: 700; }
+.mi-card-looks > div { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+.mi-card-looks label { position: relative; }
+.mi-card-looks input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.mi-card-look { display: grid; gap: 7px; padding: 7px; border: 2px solid var(--card-border); border-radius: 14px; background: #fff; text-align: center; }
+.mi-card-look strong { font-size: 14px; }
+.mi-card-looks input:checked + .mi-card-look { border-color: var(--card-accent); background: var(--card-soft); }
+.mi-card-looks input:focus-visible + .mi-card-look { outline: 3px solid #3564d6; outline-offset: 2px; }
+.mi-card-look-art { display: grid; justify-items: center; align-content: center; gap: 5px; min-height: 78px; padding: 8px; border: 4px solid var(--look-bg); border-radius: 9px; background: var(--look-surface); }
+.mi-card-look-art i { width: 45%; height: 5px; border-radius: 30px; background: var(--look-accent); }
+.mi-card-look-art i:first-child { width: 25px; height: 25px; opacity: .7; }
+.mi-card-look-art i:last-child { width: 64%; height: 11px; }
+.mi-card-quiet { display: flex; min-height: 44px; align-items: center; justify-content: center; gap: 6px; padding: 6px 10px; border: 0; border-radius: 10px; background: transparent; color: var(--card-blue); text-align: center; text-decoration: underline; text-underline-offset: 3px; font-weight: 700; }
+.mi-card-settings { border-top: 1px solid var(--card-border); color: #455b7d; font-size: 14px; }
+.mi-card-settings summary { display: flex; align-items: center; min-height: 44px; cursor: pointer; }
+.mi-card-settings summary::before { content: "▸"; margin-right: 6px; }
+.mi-card-settings[open] summary::before { content: "▾"; }
+
+.mi-card-contact-choice { min-width: 0; margin: 0; padding: 0; border: 0; }
+.mi-card-contact-choice legend { margin-bottom: 8px; font-size: 14px; font-weight: 700; }
+.mi-card-contact-choice > div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+.mi-card-contact-choice label { position: relative; }
+.mi-card-contact-choice input { position: absolute; opacity: 0; }
+.mi-card-contact-choice span { display: grid; min-height: 46px; place-items: center; padding: 4px 2px; border: 1px solid var(--card-border); border-radius: 9px; color: var(--card-blue); font-size: clamp(11px, 3.5vw, 14px); font-weight: 700; cursor: pointer; }
+.mi-card-contact-choice input:checked + span { border-color: var(--card-accent); background: var(--card-accent); color: #fff; }
+.mi-card-contact-choice input:focus-visible + span { outline: 3px solid #3564d6; outline-offset: 2px; }
+.mi-card-design .v2-topbar .v2-save, .mi-card-design .v2-panel .v2-save { background: var(--card-accent); color: #fff; }
+.v2-owner-bar, .v2-owner-menu, .v2-owner-tools { display: none; }
+
+@media (max-width: 840px) {
+  .mi-shell:has(.mi-card-design) > :is(.mi-top, .mi-footer) { display: none; }
+  .mi-card-design { --global-nav-h: 0px; }
+  .mi-card-design .v2-shell.is-owner-editor {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+    background: #f0f5ff;
+  }
+  .is-owner-editor > :is(.v2-topbar, #v2-save) { display: none; }
+  .is-owner-editor > .v2-owner-bar {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr) 44px auto;
+    align-items: center;
+    gap: 6px;
+    padding: max(8px, env(safe-area-inset-top)) 8px 8px;
+    background: #fff;
+    border-bottom: 1px solid var(--card-border);
+    color: var(--card-ink);
+    z-index: 65;
+  }
+  .v2-owner-bar strong, .v2-owner-bar small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .v2-owner-bar strong { font-size: clamp(12px, 3.8vw, 15px); }
+  .v2-owner-bar small { margin-top: 2px; color: #506681; font-size: 11px; }
+  .v2-owner-bar .v2-save { min-width: 68px; min-height: 44px; padding-inline: 9px; background: var(--card-accent); box-shadow: none; }
+  .v2-owner-bar .v2-save:disabled { background: #e5eaf3; color: #56657f; }
+  .v2-owner-back, .v2-owner-preview {
+    display: grid;
+    place-items: center;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: 11px;
+    background: var(--card-soft);
+    color: var(--card-blue);
+    font-size: 19px;
+    cursor: pointer;
+  }
+  .v2-owner-preview[aria-pressed="true"] { background: var(--card-accent); color: #fff; }
+  .mi-card-design .is-owner-editor .v2-workspace {
+    display: block;
+    min-height: 0;
+    height: 100%;
+    overflow: hidden;
+  }
+  .is-owner-editor .v2-owner-menu {
+    display: block;
+    height: 100%;
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: 18px clamp(12px, 4vw, 32px) max(28px, env(safe-area-inset-bottom));
+    color: var(--card-ink);
+  }
+  .v2-owner-menu h1 { margin: 0 0 18px; font-size: clamp(22px, 6vw, 29px); }
+  .v2-owner-menu .v2-owner-open-preview { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 48px; margin-bottom: 16px; border: 1px solid var(--card-border); border-radius: 12px; background: var(--card-soft); color: var(--card-blue); font: inherit; font-weight: 750; cursor: pointer; }
+  .is-owner-editor .v2-owner-tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 16px; }
+  .v2-owner-tools button { min-height: 44px; padding: 6px; border: 1px solid var(--card-border); border-radius: 10px; background: #fff; color: var(--card-blue); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+  .v2-owner-tools button:disabled { opacity: .48; cursor: default; }
+  .v2-owner-menu h2 { margin: 0 0 7px; font-size: 14px; }
+  .v2-owner-menu section { display: grid; gap: 6px; margin-bottom: 17px; }
+  .v2-owner-menu section button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    width: 100%;
+    min-height: 54px;
+    padding: 9px 12px;
+    border: 1px solid var(--card-border);
+    border-radius: 12px;
+    background: #fff;
+    color: var(--card-ink);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .v2-owner-menu section button svg { flex: none; color: var(--card-blue); }
+  .v2-owner-menu section button :is(strong, small) { display: block; overflow-wrap: anywhere; }
+  .v2-owner-menu section button strong { font-size: 15px; }
+  .v2-owner-menu section button small { margin-top: 3px; color: #506681; font-size: 13px; }
+  .is-owner-editor .v2-workspace:not(.is-preview) .v2-stage { display: none; }
+  .mi-card-design .is-owner-editor .v2-workspace .v2-panel {
+    position: static;
+    width: auto;
+    height: 100%;
+    max-height: none;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding-bottom: max(24px, env(safe-area-inset-bottom));
+    animation: none;
+  }
+  .is-owner-editor .v2-panel .v2-panel-close { display: none; }
+  .is-owner-editor .v2-panel input:not([type="range"]):not([type="color"]),
+  .is-owner-editor .v2-panel :is(textarea, select) { font-size: 16px; }
+  .mi-card-design .is-owner-editor .v2-workspace.is-preview .v2-stage { height: 100%; padding: 0; }
+  .is-owner-editor .is-preview .v2-stage-toolbar { display: none; }
+  .mi-card-design .is-owner-editor .v2-stage .v2-phone {
+    width: 100%;
+    max-width: 480px;
+    height: auto;
+    min-height: 100%;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .is-owner-editor .v2-stage .v2-phone .v2-phone-screen { height: auto; min-height: 100%; border-radius: 0; overflow: visible; }
+  .is-owner-editor .v2-phone > .phone-browser-chrome { display: none; }
+  .mi-card-design > :is(.mi-success, .mi-error) { position: fixed; z-index: 80; bottom: max(12px, env(safe-area-inset-bottom)); left: 12px; right: 12px; border: 1px solid currentColor; }
+}
+
+@media (min-width: 700px) {
+  .mi-contact-item { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+}
+
+@media (min-width: 900px) {
+  .mi-card-flow.is-card-published { width: min(100%, 1120px); padding-inline: 28px; }
+  .is-card-published .mi-card-workspace.has-preview { display: grid; grid-template-columns: minmax(300px, .9fr) minmax(0, 1.25fr); align-items: start; gap: 26px; }
+  .is-card-published .mi-live-card { position: sticky; top: 20px; grid-template-columns: 1fr; justify-items: center; gap: 12px; padding: 22px; }
+  .is-card-published .mi-live-card-window { width: min(100%, 280px); max-height: 57dvh; border-width: 8px; border-radius: 28px; }
+  .is-card-published .mi-live-card-summary { justify-items: center; text-align: center; }
+  .is-card-published .mi-live-card-summary .mi-card-quiet { text-align: center; }
+  .is-card-published .mi-card-tools { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .is-card-published .mi-card-tools h2 { grid-column: 1 / -1; }
+}
+
+@media (max-width: 899px) {
+  .mi-card-flow.is-card-panel .mi-live-card { grid-template-columns: 88px minmax(0, 1fr); padding: 8px 10px; }
+  .mi-card-flow.is-card-panel .mi-live-card-summary > strong { font-size: 16px; }
+  .mi-card-flow .mi-card-tools .mi-card-option { border-width: 0 0 1px; border-radius: 0; background: none; }
+}
+
+/* ===== Editor de la tarjeta personal (app/mi/tarjeta/[id]/card-editor.tsx): usa las piezas del
+   editor de la chapita; acá solo lo propio. ===== */
+/* "Compartir mi tarjeta": en el lugar de "¿Se perdió?" (colores abajo, en el tema de tarjeta). */
+/* En el celular también se ve qué tiene cada opción (en la chapita solo en la compu). */
+.card-menu-preview { display: block; overflow: hidden; color: #8a8f9c; font-size: 12px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.pet-wizard-photo b svg { width: 34px; height: 34px; }
+.pet-photo-thumb span svg { width: 24px; height: 24px; color: #8a8f9c; }
+.card-share { display: grid; gap: 10px; width: 100%; text-align: left; }
+.card-share .pet-share-option { text-decoration: none; }
+.card-share-wa { background: #e4f8ec; color: #128c4b; }
+.card-share-link { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid #f0e2d6; border-radius: 14px; background: #fff; }
+.card-share-link span { flex: 1; min-width: 0; overflow: hidden; color: #3b4050; font-size: 13.5px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.card-share-qr { display: grid; justify-items: center; gap: 8px; margin: 0; padding: 14px; border: 1px solid #f0e2d6; border-radius: 16px; background: #fff; }
+.card-share-qr img { width: min(200px, 60vw); height: auto; image-rendering: pixelated; }
+.card-share-qr figcaption { color: #6b7080; font-size: 12.5px; text-align: center; }
+a.pet-access-wa { text-decoration: none; }
+
+/* ===== Tema de tarjeta: el editor de la tarjeta usa las piezas de la chapita, pero con el azul de
+   "Tarjetas personales" (en vez del naranja de mascotas) y sin huellitas. ===== */
+.pet-lost-card.card-share-card > span:first-child { display: grid; place-items: center; }
+.pet-menu-icon svg { width: 17px; height: 17px; }
+.mi-shell:has(.card-ed) { color: #172b50; background: linear-gradient(160deg, #f7faff 0%, #e9f0ff 62%, #e1ebfd 100%); }
+.mi-shell .card-ed .pet-editor-top.is-owner .pet-editor-portal { border-color: #cddcf8; background: #eaf1ff; color: #1945ad; }
+.mi-shell .card-ed .pet-editor-top.is-owner .pet-editor-portal svg { color: #214fc0; }
+.mi-shell .card-ed .pet-editor-top.is-owner .pet-editor-portal:hover { border-color: #214fc0; background: #dde8ff; }
+.mi-shell .card-ed .pet-ed-controls { background: #fbfcff; }
+.mi-shell .card-ed .pet-step-next:not(:disabled):not(.is-publish) { background: linear-gradient(135deg, #3564d6, #1945ad); box-shadow: 0 8px 18px #1945ad33; }
+.mi-shell .card-ed .pet-wizard-count { color: #214fc0; }
+.mi-shell .card-ed .pet-wizard-progress span { background: #3564d6; }
+.mi-shell .card-ed .pet-wizard-progress.is-done span { background: #17803d; }
+.mi-shell .card-ed .pet-form-bar { border-bottom-color: #dfe7f7; }
+.mi-shell .card-ed .pet-form-bar button.is-save { background: linear-gradient(135deg, #3564d6, #1945ad); }
+.mi-shell .card-ed .pet-menu-status.is-add { color: #214fc0; }
+.mi-shell .card-ed .pet-menu > li { border-bottom-color: #e4eaf6; }
+.mi-shell .card-ed .pet-menu-icon { background: #eaf1ff; }
+.mi-shell .card-ed .pet-menu-icon svg { color: #1945ad; }
+.mi-shell .card-ed .pet-field input:focus, .mi-shell .card-ed .pet-field textarea:focus { outline-color: #3564d6; }
+.mi-shell .card-ed .pet-choice button.active { border-color: #1945ad; background: #1945ad; color: #fff; box-shadow: none; }
+.mi-shell .card-ed .pet-look-grid button.active { border-color: #1945ad; background: #f2f6ff; color: #102f7a; box-shadow: 0 0 0 1.5px #1945ad; }
+.mi-shell .card-ed .pet-group, .mi-shell .card-ed .pet-member, .mi-shell .card-ed .pet-switch:not(.is-on) { border-color: #dfe7f7; }
+.mi-shell .card-ed .pet-form > .pet-field, .mi-shell .card-ed .pet-form > .pet-photo-field { border-color: #dfe7f7; }
+.mi-shell .card-ed .pet-step-next.pet-ficha-cta:not(:disabled) {
+  background:
+    linear-gradient(135deg, #3564d6, #1945ad) padding-box,
+    conic-gradient(from var(--pet-ficha-angle), #8fb0ff 0deg, #f3f7ff 50deg, #b9ccff 90deg, #8fb0ff 150deg, #4f7ae6 260deg, #8fb0ff 360deg) border-box;
+  box-shadow: 0 10px 24px #1945ad38;
+}
+.mi-shell .card-ed .pet-lost-card.card-share-card { border-color: #cddcf8; background: #eef3ff; }
+.mi-shell .card-ed .pet-lost-card.card-share-card > span:first-child { color: #214fc0; }
+.mi-shell .card-ed .pet-lost-card.card-share-card small { color: #4a5a7a; }
+.mi-shell .card-ed .pet-lost-card.card-share-card b { background: linear-gradient(135deg, #3564d6, #1945ad); }
+.card-ed .card-share-link, .card-ed .card-share-qr { border-color: #dfe7f7; }
+.card-ed .pet-celebrate-preview { border-top-color: #dfe7f7; }
+@media (max-width: 899px) {
+  .mi-shell .pet-editor.card-ed.is-focused .pet-ed-controls { background: #f6f9ff; }
+}
+@media (min-width: 900px) {
+  .mi-shell .card-ed .pet-editor-top.is-owner { background: #fcfdff; border-bottom-color: #dfe7f7; }
+  .mi-shell .card-ed .pet-top-crumb { color: #9fb2d9; }
+  .mi-shell .card-ed .pet-top-name { color: #172b50; }
+  /* Fondo de la vista previa: tarjetitas en vez de huellitas. */
+  .mi-shell .card-ed .pet-ed-preview { background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220' viewBox='0 0 220 220' fill='none' stroke='%23214fc0' stroke-opacity='.11' stroke-width='3' stroke-linecap='round'><g transform='translate(22 34) rotate(-12)'><rect width='74' height='46' rx='8'/><circle cx='19' cy='23' r='8'/><path d='M36 18h26M36 29h16'/></g><g transform='translate(122 128) rotate(13)'><rect width='64' height='40' rx='7'/><circle cx='16' cy='20' r='7'/><path d='M31 15h21M31 25h13'/></g></svg>"), radial-gradient(circle at 50% 30%, #ffffffcc 0, #ffffff00 62%), linear-gradient(160deg, #eef3ff, #dce6fb); box-shadow: 0 18px 44px #1945ad1f; }
+  .mi-shell .card-ed .pet-ed-preview .pet-mini { box-shadow: 0 30px 60px #0f1f4440; }
+  .mi-shell .card-ed .pet-stage-actions .pet-summary-btn { background: #f7faff; box-shadow: 0 4px 12px #1945ad14; }
+  .mi-shell .pet-editor.card-ed.is-focused .pet-ed-controls { background: #fbfcff; box-shadow: 0 12px 34px #1945ad16; }
+  .mi-shell .card-ed .pet-menu-row { border-color: #e1e8f6; box-shadow: 0 4px 14px #1945ad0d; }
+  .mi-shell .card-ed .pet-menu-row:hover { border-color: #a9c0f2; }
+  .mi-shell .card-ed .pet-menu-label .pet-menu-preview { color: #5d6b88; }
+}
+
+/* Diseño: plantilla, colores y portada. */
+.card-design { display: grid; gap: 10px; text-align: left; }
+.card-design-label { margin: 6px 0 0; color: #4a5a7a; font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+.card-template-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.card-template-grid button { display: grid; gap: 6px; padding: 6px 6px 8px; border: 1.5px solid #dfe2e8; border-radius: 14px; background: #fff; color: #3b4560; font: inherit; cursor: pointer; }
+.card-template-grid button strong { overflow: hidden; font-size: 12px; font-weight: 750; text-overflow: ellipsis; white-space: nowrap; }
+.card-template-grid button.active { border-color: #1945ad; background: #f2f6ff; color: #102f7a; box-shadow: 0 0 0 1.5px #1945ad; }
+.card-template-swatch { display: grid; place-items: center; height: 58px; border-radius: 9px; box-shadow: inset 0 0 0 1px #00000012; }
+.card-template-swatch > span { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; align-items: center; gap: 4px 6px; width: 70%; padding: 7px; border-radius: 6px; box-shadow: 0 2px 6px #0000001f; }
+.card-template-swatch i { grid-row: span 2; width: 14px; height: 14px; border-radius: 50%; }
+.card-template-swatch b { display: block; width: 80%; height: 4px; border-radius: 4px; }
+.mi-shell .card-ed .card-color-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.mi-shell .card-ed .card-cover-choice { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.mi-shell .card-ed .card-cover-choice button { width: auto; min-width: 0; padding: 0 4px; font-size: 13px; }
+.mi-shell .card-ed .pet-summary-btn { border-color: #cddcf8; background: #eef3ff; color: #1945ad; }
+.mi-shell .card-ed .pet-summary-btn svg { color: #214fc0; }
+.mi-shell .card-ed .pet-summary-btn:hover { border-color: #214fc0; background: #e2ebff; }
+/* Portada con foto propia: arriba de los dibujos, con la foto elegida de muestra. */
+.card-cover-photo { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px; border: 1.5px solid #dfe2e8; border-radius: 16px; background: #fff; color: #172b50; font: inherit; text-align: left; cursor: pointer; }
+.card-cover-photo > img, .card-cover-photo > span:first-child { flex: none; width: 92px; height: 52px; border-radius: 10px; object-fit: cover; }
+.card-cover-photo > span:first-child { display: grid; place-items: center; background: #eef3ff; color: #214fc0; }
+.card-cover-photo > span:first-child svg { width: 22px; height: 22px; }
+.card-cover-photo > span:last-child { display: grid; gap: 2px; min-width: 0; }
+.card-cover-photo strong { font-size: 14.5px; }
+.card-cover-photo small { color: #5d6b88; font-size: 12.5px; }
+.mi-shell .card-ed .card-cover-photo.active { border-color: #1945ad; background: #f2f6ff; box-shadow: 0 0 0 1.5px #1945ad; }
+.card-cover-links { justify-content: flex-start; margin-top: -2px; }

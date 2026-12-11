@@ -9,7 +9,7 @@ import { FiChevronDown, FiExternalLink, FiLogOut, FiMessageCircle, FiPlus } from
 import { CONTACT_WHATSAPP } from "@/lib/terms";
 import { logoutOwner } from "./auth-actions";
 
-const HELP_URL = `${CONTACT_WHATSAPP}?text=${encodeURIComponent("Hola, necesito ayuda con mi chapita BIONFC")}`;
+const HELP_URL = `${CONTACT_WHATSAPP}?text=${encodeURIComponent("Hola, necesito ayuda con mi producto BIONFC")}`;
 
 export default function AccountMenu({ email }: { email: string }) {
   const menu = useRef<HTMLDetailsElement>(null);
@@ -28,7 +28,7 @@ export default function AccountMenu({ email }: { email: string }) {
     <summary aria-label="Tu cuenta"><span className="mi-account-avatar" aria-hidden="true">{email.charAt(0).toUpperCase()}</span><FiChevronDown aria-hidden="true" /></summary>
     <div className="mi-account-menu">
       <p><small>Entraste como</small><span>{email}</span></p>
-      <Link href="/activar" onClick={closeMenu}><FiPlus aria-hidden="true" />Activar otra chapita</Link>
+      <Link href="/activar" onClick={closeMenu}><FiPlus aria-hidden="true" />Activar otro producto</Link>
       <a href={HELP_URL} target="_blank" rel="noopener noreferrer" onClick={closeMenu}><FiMessageCircle aria-hidden="true" />Ayuda por WhatsApp</a>
       <Link href="/" onClick={closeMenu}><FiExternalLink aria-hidden="true" />Conocé BIONFC</Link>
       <form action={logoutOwner}><button type="submit"><FiLogOut aria-hidden="true" />Salir</button></form>

@@ -23,6 +23,7 @@ export type PageRow = {
   slug: string;
   kind: PageKind;
   published: boolean;
+  activationPending: boolean;
   clientId: string | null;
   clientName: string;
   status: { label: string; tone: PlanTone };
@@ -146,7 +147,7 @@ export default function PagesList({ rows, clients, initialKind, initialView, ini
           <div className="pl-copy">
             <div className="pl-name"><strong>{row.name}</strong><span className={`pl-kind is-${row.kind}`}>{KIND_LABEL[row.kind]}</span></div>
             <small className="pl-sub">{row.kind === "direct" ? (row.destination ? <>→ {row.destination.replace(/^https?:\/\//, "")}</> : "Sin link cargado") : row.kind === "pet" ? `/mascota/${row.slug}` : `/${row.slug}`}</small>
-            <small className="pl-client">{row.clientId ? <Link href={`/admin/clientes/${row.clientId}`}>{row.clientName}</Link> : <span className="pl-noclient">Sin cliente · <AssignClientButton action={actions.assign} landingId={row.id} clients={clients} returnTo={returnTo} /></span>}</small>
+            <small className="pl-client">{row.activationPending ? <span className="pl-noclient">Sin activar · la completa el comprador</span> : row.clientId ? <Link href={`/admin/clientes/${row.clientId}`}>{row.clientName}</Link> : <span className="pl-noclient">Sin cliente · <AssignClientButton action={actions.assign} landingId={row.id} clients={clients} returnTo={returnTo} /></span>}</small>
           </div>
         </div>
         <div className="pl-state">
@@ -155,7 +156,9 @@ export default function PagesList({ rows, clients, initialKind, initialView, ini
           <small className="pl-edited" title={`Creada el ${shortDate(row.createdAt)} · Última edición el ${shortDate(row.updatedAt)}`}>Editada {relativeDay(row.updatedAt)}</small>
         </div>
         <div className="pl-actions">
-          {row.kind === "direct"
+          {row.activationPending
+            ? <Link className="btn pl-primary" href={`/admin/paginas/tarjeta-activable/${row.id}`}><IconQrCode /> Ver activación</Link>
+            : row.kind === "direct"
             ? <Link className="btn pl-primary" href={`/admin/landings/${row.id}/gestion`}><IconLink /> Cambiar link</Link>
             : <Link className="btn pl-primary" href={row.kind === "pet" ? `/admin/landings/${row.id}/mascota` : `/admin/landings/${row.id}/editor-v2`}><IconEdit /> {row.kind === "pet" ? "Abrir ficha" : "Editar diseño"}</Link>}
           <Link className="pl-icon" href={`/admin/landings/${row.id}/gestion`} title="Gestión: plan y vencimiento" aria-label="Gestión"><IconCalendar /></Link>

@@ -10,11 +10,11 @@ import { CONTACT_EMAIL, CONTACT_WHATSAPP, RESPONSIBLE } from "@/lib/terms";
 // Lo importante en pocas líneas, arriba de todo. Íconos de línea (no emojis: en algunos
 // celulares se ven chiquitos o distintos).
 export const TERMS_SUMMARY: { icon: ReactNode; text: string }[] = [
-  { icon: <LuGlobe />, text: "La página de tu chapita es pública: la ve quien la escanee o tenga el link. Cargá solo lo que quieras mostrar." },
+  { icon: <LuGlobe />, text: "La página de tu producto es pública cuando la publicás: la ve quien lo escanee o tenga el link. Cargá solo lo que quieras mostrar." },
   { icon: <LuLock />, text: "Tu email no se muestra nunca. No vendemos tus datos ni los usamos para publicidad." },
   { icon: <LuPencil />, text: "Sos responsable de lo que cargás, y de tener permiso para poner el teléfono de otra persona." },
   { icon: <LuTrash2 />, text: "Podés pedir que borremos tu cuenta y tus datos cuando quieras." },
-  { icon: <LuInfo />, text: "La chapita ayuda a que tu mascota vuelva, pero no puede garantizarlo." },
+  { icon: <LuInfo />, text: "En chapitas, la página ayuda a contactar a la familia, pero no puede garantizar que la mascota aparezca." },
 ];
 
 const mail = <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>;
@@ -33,10 +33,10 @@ export const TERMS_SECTIONS: { id: string; title: string; body: ReactNode }[] = 
     <p>No se puede publicar contenido ilegal, engañoso u ofensivo, ni datos de otras personas sin su permiso. Podemos pausar o borrar lo que no cumpla estas reglas o lo que alguien denuncie con razón.</p>
   </> },
   { id: "que-se-ve", title: "Qué se ve públicamente", body: <>
-    <p>La página de tu chapita la puede ver cualquiera que la escanee, acerque su celular o tenga el link. Eso incluye lo que cargues: el nombre y la foto de tu mascota, sus datos y el WhatsApp o teléfono de la familia. Tu email no se muestra nunca.</p>
+    <p>Cuando publicás la página de tu producto, puede verla cualquiera que lo escanee, acerque su celular o tenga el link. Se muestra únicamente lo que vos cargues, como nombre, foto, datos de contacto o información de una mascota. El email usado para entrar a la cuenta no se muestra, salvo que vos lo agregues como un dato público de contacto.</p>
   </> },
   { id: "tus-datos", title: "Tus datos personales", body: <>
-    <p>Guardamos tu email y lo que cargues solo para que el servicio funcione: mostrar la página de tu chapita y dejarte editarla. El equipo de BIONFC puede ver y corregir las fichas desde su panel para ayudarte, atender reclamos y evitar usos indebidos. No vendemos tus datos ni los usamos para publicidad.</p>
+    <p>Guardamos tu email y lo que cargues solo para que el servicio funcione: mostrar la página de tu producto y dejarte editarla. El equipo de BIONFC puede ver y corregir las páginas desde su panel para ayudarte, atender reclamos y evitar usos indebidos. No vendemos tus datos ni los usamos para publicidad.</p>
     <p>Para funcionar usamos proveedores que alojan los datos o mandan los emails por nosotros (Supabase, Vercel y el servicio de envío de emails). Sus servidores pueden estar fuera de la Argentina, por ejemplo en Brasil o Estados Unidos; al aceptar estos términos das tu consentimiento para eso.</p>
     <p>Contamos cuántas veces se abre cada página, sin identificar a quien la abre. Solo usamos las cookies necesarias para mantener tu sesión iniciada: nada de publicidad ni seguimiento.</p>
     <p>Guardamos tus datos mientras tengas la cuenta. Si la das de baja, los borramos.</p>
@@ -46,10 +46,10 @@ export const TERMS_SECTIONS: { id: string; title: string; body: ReactNode }[] = 
     <p>La Agencia de Acceso a la Información Pública, que controla esa ley, atiende las denuncias por incumplimientos.</p>
   </> },
   { id: "baja", title: "Dar de baja la cuenta", body: <>
-    <p>Podés pedir la baja cuando quieras escribiendo a {mail}. La página de tu chapita deja de mostrarse y borramos tu cuenta y lo que cargaste.</p>
+    <p>Podés pedir la baja cuando quieras escribiendo a {mail}. Las páginas de tus productos dejan de mostrarse y borramos tu cuenta y lo que cargaste.</p>
   </> },
   { id: "el-servicio", title: "El servicio", body: <>
-    <p>Hacemos lo posible para que tu página esté siempre disponible, pero puede haber interrupciones. La chapita ayuda a que quien encuentre a tu mascota pueda avisarte, pero no garantiza que aparezca.</p>
+    <p>Hacemos lo posible para que tu página esté siempre disponible, pero puede haber interrupciones. En el caso de una chapita, ayuda a que quien encuentre a tu mascota pueda avisarte, pero no garantiza que aparezca.</p>
   </> },
   { id: "cambios", title: "Cambios", body: <>
     <p>Si cambiamos estos términos de forma importante, te avisamos por email o en tu panel antes de que empiecen a regir.</p>
