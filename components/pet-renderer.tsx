@@ -39,7 +39,7 @@ export default function PetRenderer({ landing, pet: draft, photoUrl, edit }: { l
   const card = (section: PetSection, title: string, body: ReactNode) => <section {...part(section, "pet-card")}><h2>{title}</h2>{body}</section>;
 
   return (
-    <main className={`pet-page look-${look.id}${look.dark ? " is-dark" : ""}`} style={style}>
+    <main className={`pet-page look-${look.id}${look.dark ? " is-dark" : ""}`} data-kind={pet.kind === "Perro" ? "perro" : pet.kind === "Gato" ? "gato" : "otro"} style={style}>
       <FontLinks ids={[look.titleFont, look.bodyFont]} />
       {pet.lost && <section {...part("lost", "pet-lost")} role="alert">
         <strong>{petGendered(pet, "¡Estoy perdido!", "¡Estoy perdida!")}</strong>
