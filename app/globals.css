@@ -3270,7 +3270,12 @@ dialog.confirm-modal { width: min(400px, calc(100vw - 32px)); }
 .pet-page.is-dark .pet-call.pet-location { border: 1px solid #ffffff14; }
 .pet-call.pet-location:disabled { opacity: .7; cursor: progress; }
 .pet-call.pet-location svg { flex: none; width: 19px; height: 19px; }
-.pet-location-note { font-size: 12.5px; line-height: 1.4; text-align: center; opacity: .72; }
+.pet-location-note { display: flex; align-items: center; justify-content: center; gap: 5px; font-size: 12.5px; line-height: 1.4; text-align: center; opacity: .72; }
+.pet-location-note.is-ok { opacity: .85; font-weight: 700; }
+.pet-location-note svg { flex: none; width: 14px; height: 14px; }
+/* Con la ubicación lista: el verde de WhatsApp, para que se note que es el paso que sigue. */
+.pet-call.pet-location.is-ready { background: #25d366; color: #fff; text-decoration: none; }
+.pet-location-skip { justify-self: center; padding: 4px 8px; border: 0; background: none; color: inherit; font: inherit; font-size: 13px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; opacity: .75; cursor: pointer; }
 /* Ruedita de carga dentro de un botón mientras trabaja (Publicar, Guardar, Activar…). Toma el
    color del texto del botón. */
 .spin { display: inline-block; flex: none; width: 1em; height: 1em; margin-right: .5em; border: 2.5px solid currentColor; border-right-color: transparent; border-radius: 50%; vertical-align: -.15em; animation: spin .7s linear infinite; }
