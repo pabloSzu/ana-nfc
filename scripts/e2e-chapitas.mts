@@ -119,7 +119,6 @@ async function run() {
 
     // 1. Activar y los 3 pasos.
     await go(`${BASE}/activar?c=${data.code}`);
-    await click(".mi-check input");
     await click("form.mi-form button[type=submit]");
     check("Activar: el código pasa", await waitFor("document.body.innerText.includes('Sí, activar con este email')"));
     await clickText("Sí, activar con este email");

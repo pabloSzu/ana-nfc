@@ -29,9 +29,6 @@
 .mi-field input { width: 100%; padding: 13px 14px; border: 1.5px solid #ead9ca; border-radius: 14px; background: #fff; color: inherit; font: inherit; font-size: 16px; font-weight: 500; }
 .mi-field input:focus { outline: none; border-color: #e07a3f; box-shadow: 0 0 0 3px #e07a3f33; }
 .mi-code-input { font-family: "Courier New", monospace !important; font-size: 22px !important; font-weight: 700 !important; letter-spacing: .14em; text-align: center; }
-.mi-check { display: flex; align-items: flex-start; gap: 10px; font-size: 13px; line-height: 1.45; color: #6b4a33; }
-.mi-check input { flex: none; width: 20px; height: 20px; margin-top: 1px; accent-color: #e07a3f; }
-.mi-check a { color: #c25e22; font-weight: 700; }
 .mi-staff-warning { text-align: center; }
 .mi-staff-warning .mi-button { width: 100%; }
 .mi-staff-warning form { margin: 0; }
@@ -229,13 +226,27 @@
 .mi-code-found small { color: #3f7a55; font-size: 13px; }
 .mi-code-found b { font-family: "Courier New", monospace; font-size: 14px; letter-spacing: .06em; white-space: nowrap; }
 .mi-code-found .mi-inline-link { font-size: 13px; }
-.mi-check label { cursor: pointer; }
+/* Activar: los términos se aceptan al seguir (sin casilla), en una línea chica bajo el botón. */
+.mi-terms-note { margin: 6px 0 0; color: #7a5a44; font-size: 12.5px; line-height: 1.5; text-align: center; text-wrap: balance; }
+/* Elegir cómo entrar: "Entrá con" / "Activala con", Google, "o con tu email" y la fila del email.
+   Las dos opciones son píldoras blancas del mismo alto sobre la tarjeta crema, todo centrado: se lee
+   "con Google" o "con tu email + código", y ninguna le gana en peso a la otra. */
+.mi-card:has(.mi-google) { background: rgba(255, 248, 241, .96); }
+.mi-google { display: grid; gap: 10px; }
+.mi-card:has(.mi-google) > .mi-step { text-align: center; }
+.mi-google-title { color: #6b4a33; font-size: 13.5px; font-weight: 700; text-align: center; }
+.mi-google-slot { display: flex; justify-content: center; min-height: 44px; }
+.mi-google-slot.is-busy { opacity: .5; pointer-events: none; }
+.mi-or { display: flex; align-items: center; gap: 10px; margin: 2px 0 0; color: #9a7a62; font-size: 12.5px; font-weight: 600; }
+.mi-or::before, .mi-or::after { content: ""; flex: 1; height: 1px; background: #ead9ca; }
+.mi-email-row { display: flex; align-items: center; gap: 4px; width: 100%; max-width: 400px; margin: 0 auto; padding: 3px; border: 1.5px solid #e6d3c3; border-radius: 999px; background: #fff; }
+.mi-email-row:focus-within { border-color: #e07a3f; box-shadow: 0 0 0 3px #e07a3f2e; }
+.mi-email-row input { flex: 1; min-width: 0; min-height: 35px; padding: 0 4px 0 14px; border: 0; background: transparent; color: inherit; font: inherit; font-size: 16px; outline: none; }
+.mi-email-row button { display: inline-flex; flex: none; align-items: center; justify-content: center; min-width: 112px; min-height: 34px; padding: 0 14px; border: 0; border-radius: 999px; background: linear-gradient(135deg, #ea874d, #cf6125); color: #fff; font: inherit; font-size: 13.5px; font-weight: 700; cursor: pointer; }
+.mi-email-row button:disabled { opacity: .6; cursor: wait; }
+.mi-email-hint { margin-top: -2px; font-size: 12.5px; text-align: center; }
 .mi-inline-link.is-soft { color: #8a6a52; font-weight: 600; }
-.mi-public-note { margin: -4px 0 0 30px; color: #7a5a44; font-size: 12.5px; line-height: 1.5; }
-.mi-check.is-missing input { outline: 2px solid #d92d20; outline-offset: 2px; animation: mi-shake .35s ease; }
-.mi-check-error { margin: -6px 0 0 30px; color: #b42318; font-size: 12.5px; font-weight: 700; }
-@keyframes mi-shake { 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
-@media (prefers-reduced-motion: reduce) { .mi-check.is-missing input { animation: none; } }
+.mi-public-note { margin: -6px 0 0; color: #7a5a44; font-size: 12.5px; line-height: 1.5; text-align: center; }
 
 /* Ficha incompleta (Mis chapitas): una línea discreta dentro de la tarjeta, no otro cartel. */
 .mi-pet-incomplete { display: flex; align-items: center; gap: 4px; margin-top: -2px; color: #9a6b4a; font-size: 13px; text-decoration: none; }

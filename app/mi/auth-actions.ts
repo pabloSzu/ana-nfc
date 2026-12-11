@@ -121,3 +121,38 @@ export async function logoutOwner() {
   await supabase.auth.signOut({ scope: "local" });
   redirect("/mi/entrar");
 }
+
+// "Continuar con Google": el botón de Google devuelve un token firmado con el email de la persona
+// y Supabase lo verifica (firma, que sea para nuestro cliente y el nonce). Como el registro público
+// está apagado, para activar una chapita la cuenta la crea este servidor, igual que con el email:
+// solo si el código de la tarjetita es válido. Para "Entrar", el Gmail tiene que tener una cuenta.
+// Si ese email ya tenía cuenta (entró con código), Supabase le suma Google a la misma cuenta.
+export async function signInWithGoogle(credential: string, nonce: string, tagCode: string | null): Promise<ActionResult> {
+  if (!(await allow(`google-ip:${await clientIp()}`, 20, 15 * 60))) return { ok: false, error: TOO_MANY };
+  let payload: { email?: string; email_verified?: boolean; aud?: string };
+  try { payload = JSON.parse(Buffer.from(credential.split(".")[1], "base64url").toString("utf8")); }
+  catch { return { ok: false, error: "Google no respondió bien. Probá de nuevo." }; }
+  const email = payload.email?.trim().toLowerCase() || "";
+  if (!email || payload.email_verified === false || payload.aud !== process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID) {
+    return { ok: false, error: "No pudimos usar esa cuenta de Google. Probá con tu email." };
+  }
+
+  if (tagCode !== null) {
+    const checked = await checkTagCode(tagCode);
+    if (!checked.ok) return checked;
+    const { error } = await createAdminClient().auth.admin.createUser({ email, email_confirm: true });
+    if (error && !/already|registered|exists/i.test(error.message)) {
+      console.error("createUser (Google) falló", error.message);
+      return { ok: false, error: "No pudimos crear tu cuenta. Probá de nuevo en un rato." };
+    }
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.auth.signInWithIdToken({ provider: "google", token: credential, nonce });
+  if (!error) return { ok: true };
+  if (/signups not allowed|not allowed|not found/i.test(error.message)) {
+    return { ok: false, error: `${email} no tiene una chapita. Si la activaste con otro email, entrá con ese. Si es tu primera vez, activá tu chapita con el código de la tarjetita.` };
+  }
+  console.error("signInWithIdToken falló", error.message);
+  return { ok: false, error: "No pudimos entrar con Google. Probá de nuevo o usá tu email." };
+}
