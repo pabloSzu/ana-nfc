@@ -1,7 +1,8 @@
 "use client";
 
 // Las pantallas de recorrido del editor de la chapita, una cosa por pantalla:
-//  · SetupScreen: los 3 pasos de la primera vez (foto, nombre, WhatsApp); el último publica.
+//  · SetupScreen: los 3 pasos de la primera vez (nombre, foto, WhatsApp); cada uno se guarda al
+//    pasar y el último publica.
 //  · AfterScreen: "¡Ya funciona!", los pasos opcionales (cada uno con "Saltear") y el final con
 //    Compartir.
 //  · SpreadScreen: "Ahora, difundilo", al activar el modo perdido.
@@ -39,10 +40,22 @@ function AccessCard({ petName }: { petName: string }) {
 }
 
 export function SetupScreen({ step }: { step: 0 | 1 | 2 }) {
-  const { pet, name, setName, petName, photoUrl, photo, change, about, saving, go, publish } = useEditor();
+  const { pet, name, setName, petName, photoUrl, photo, change, about, dirty, saving, go, save, publish } = useEditor();
   const firstPhone = pet.family[0]?.phone || "";
   const setFirstPhone = (phone: string) => change({ family: pet.family.length ? pet.family.map((member, index) => index === 0 ? { ...member, phone } : member) : [{ name: "", phone }] });
   const phoneOk = petHasContact(pet) && !petPhoneProblem(firstPhone);
+  // Al pasar de paso se guarda lo cargado (nombre, foto), sin aviso: si se va a mitad de camino no
+  // pierde nada y al volver sigue donde quedó. Sigue sin publicarse: eso pasa recién con el WhatsApp
+  // (si volvió atrás con el WhatsApp ya escrito, no se guarda acá para no publicarla de costado).
+  const advance = async (next: 1 | 2) => {
+    if (saving) return;
+    if (dirty && name.trim() && !petHasContact(pet)) {
+      const result = await save({ quiet: true });
+      if (!result?.ok) return;
+    }
+    go({ name: "setup", step: next });
+  };
+  const nextLabel = (label: string) => saving ? <><i className="spin" aria-hidden="true" />Guardando…</> : label;
   return <section className="pet-wizard">
     <div className="pet-wizard-head">
       {step > 0 ? <button type="button" className="pet-wizard-back" onClick={() => go({ name: "setup", step: (step - 1) as 0 | 1 })}>← Atrás</button> : <span />}
@@ -50,9 +63,20 @@ export function SetupScreen({ step }: { step: 0 | 1 | 2 }) {
     </div>
     <div className="pet-wizard-progress" aria-hidden="true"><span style={{ width: `${((step + 1) / 3) * 100}%` }} /></div>
 
+    {/* El nombre primero: sin nombre no se puede guardar, y así la foto ya dice "de Toby". */}
     {step === 0 && <>
-      <h2>Subí una foto de tu mascota</h2>
-      <p className="pet-wizard-lead">Ayuda a que la reconozcan. Podés cambiarla cuando quieras.</p>
+      <h2>¿Cómo se llama tu mascota?</h2>
+      <p className="pet-wizard-lead">Es lo que va a leer en grande quien la encuentre.</p>
+      {/* enterKeyHint: la tecla Enter del celular dice "Siguiente" y pasa al paso que sigue. */}
+      <label className="pet-field pet-wizard-field"><span className="sr-only">Nombre</span><input value={name} maxLength={60} placeholder={petNameExample(pet.kind)} enterKeyHint="next" autoCapitalize="words" onChange={(event) => setName(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); if (name.trim()) advance(1); } }} /></label>
+      <KindChoice />
+      <Choice label="Sexo" options={["Macho", "Hembra"]} value={pet.about.sex} onPick={(sex) => about({ sex })} />
+      <button type="button" className="pet-step-next" disabled={!name.trim() || saving} onClick={() => advance(1)}>{name.trim() ? nextLabel("Siguiente →") : "Escribí el nombre"}</button>
+    </>}
+
+    {step === 1 && <>
+      <h2>Subí una foto de {petName}</h2>
+      <p className="pet-wizard-lead">Ayuda a que {petGendered(pet, "lo", "la")} reconozcan. Podés cambiarla cuando quieras.</p>
       <button type="button" className="pet-wizard-photo" onClick={photo.pick} aria-label={photoUrl ? "Cambiar foto" : "Elegir foto"}>
         {/* eslint-disable-next-line @next/next/no-img-element -- vista previa local */}
         {photo.preparing ? <span><i className="spin" aria-hidden="true" />Preparando foto…</span> : photoUrl ? <img src={photoUrl} alt="" style={petPhotoStyle(pet.photo)} /> : <span><b aria-hidden="true">📷</b>Tocá para elegir</span>}
@@ -60,23 +84,13 @@ export function SetupScreen({ step }: { step: 0 | 1 | 2 }) {
       {photo.error && <p className="pet-phone-warn">{photo.error}</p>}
       {photoUrl
         ? <>
-            <button type="button" className="pet-step-next" onClick={() => go({ name: "setup", step: 1 })}>Siguiente →</button>
+            <button type="button" className="pet-step-next" disabled={saving} onClick={() => advance(2)}>{nextLabel("Siguiente →")}</button>
             <div className="pet-wizard-links"><button type="button" onClick={photo.adjust}>Ajustar foto</button><button type="button" onClick={photo.pick}>Cambiar foto</button></div>
           </>
         : <>
             <button type="button" className="pet-step-next" onClick={photo.pick}>Elegir foto</button>
-            <div className="pet-wizard-links"><button type="button" onClick={() => go({ name: "setup", step: 1 })}>Saltear por ahora</button></div>
+            <div className="pet-wizard-links"><button type="button" disabled={saving} onClick={() => advance(2)}>Saltear por ahora</button></div>
           </>}
-    </>}
-
-    {step === 1 && <>
-      <h2>¿Cómo se llama?</h2>
-      <p className="pet-wizard-lead">Es lo que va a leer en grande quien la encuentre.</p>
-      {/* enterKeyHint: la tecla Enter del celular dice "Siguiente" y pasa al paso que sigue. */}
-      <label className="pet-field pet-wizard-field"><span className="sr-only">Nombre</span><input value={name} maxLength={60} placeholder={petNameExample(pet.kind)} enterKeyHint="next" autoCapitalize="words" onChange={(event) => setName(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); if (name.trim()) go({ name: "setup", step: 2 }); } }} /></label>
-      <KindChoice />
-      <Choice label="Sexo" options={["Macho", "Hembra"]} value={pet.about.sex} onPick={(sex) => about({ sex })} />
-      <button type="button" className="pet-step-next" disabled={!name.trim()} onClick={() => go({ name: "setup", step: 2 })}>{name.trim() ? "Siguiente →" : "Escribí el nombre"}</button>
     </>}
 
     {step === 2 && <>

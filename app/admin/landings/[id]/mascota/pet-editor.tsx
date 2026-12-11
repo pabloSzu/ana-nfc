@@ -87,7 +87,8 @@ export default function PetEditor({ landing: initialLanding, initialPet, saveAct
       const devScreen = DEV_SCREENS[searchParams.get("pantalla") || ""];
       if (devScreen) return devScreen;
     }
-    if (isOwner && !landing.published && !landing.blocked) return { name: "setup", step: 0 };
+    // Cada paso se guarda al pasar: si se fue a mitad de camino, vuelve donde quedó.
+    if (isOwner && !landing.published && !landing.blocked) return { name: "setup", step: !landing.name.trim() ? 0 : !landing.photoUrl ? 1 : 2 };
     // ?completar (desde "Ficha incompleta · Completar" en Mis chapitas): los pasos de la ficha.
     if (searchParams.get("completar") !== null) {
       const steps: AfterStep[] = [...(landing.photoUrl ? [] : ["photo" as const]), ...AFTER_STEPS];
@@ -340,8 +341,12 @@ export default function PetEditor({ landing: initialLanding, initialPet, saveAct
     driver({ showProgress: true, progressText: "{{current}} de {{total}}", nextBtnText: "Siguiente", prevBtnText: "Atrás", doneBtnText: "Entendido", overlayOpacity: 0.65, stagePadding: 6, stageRadius: 14, popoverClass: isOwner ? "pet-tour is-owner" : "pet-tour", steps }).drive();
   }
 
+  // "Mis chapitas" con cambios sin guardar: los guarda y después va. Armándola por primera vez,
+  // solo si ya tiene nombre (sin nombre no se puede guardar; queda el borrador del celular) y
+  // todavía no tiene WhatsApp (guardar con WhatsApp la publicaría: eso es "Publicar mi chapita").
   async function toMi(event: React.MouseEvent) {
-    if (screen.name !== "after" || !dirty) return;
+    const canSave = screen.name === "after" || (screen.name === "setup" && Boolean(name.trim()) && !petHasContact(pet));
+    if (!canSave || !dirty) return;
     event.preventDefault();
     if (leaving) return;
     setLeaving(true);

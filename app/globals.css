@@ -3312,3 +3312,9 @@ dialog.confirm-modal { width: min(400px, calc(100vw - 32px)); }
 .pet-share-sheet { max-height: calc(100dvh - 16px); overflow-y: auto; overscroll-behavior: contain; }
 .pet-share-steps { display: grid; gap: 6px; margin: 2px 0 0; padding: 12px 12px 12px 30px; border-radius: 14px; background: #fff; color: #5b4a3d; font-size: 13px; line-height: 1.45; }
 .pet-share-steps b { color: #2d1d12; }
+/* Después de compartir: una línea y los pasos del sticker plegados (ver LinkHelp). */
+.pet-share-help { display: grid; gap: 6px; }
+.pet-share-help > p { margin: 0; color: #2f7a3e; font-size: 13.5px; font-weight: 700; }
+.pet-share-help summary { width: fit-content; color: #8a3f13; font-size: 13.5px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; list-style: none; }
+.pet-share-help summary::-webkit-details-marker { display: none; }
+.pet-share-help details[open] summary { margin-bottom: 6px; }

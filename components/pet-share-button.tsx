@@ -21,6 +21,24 @@ type Kind = "historia";
 // no cambie nada; sin ella, se arman de nuevo cada vez.
 type Props = { path: string; petName: string; lost: boolean; lostZone?: string; female?: boolean; version?: string };
 
+// Después de compartir la imagen: una línea y listo. La imagen ya trae la dirección escrita, así
+// que sirve igual sin más pasos. Los del sticker "Enlace" (para que el link se pueda tocar en la
+// historia; Instagram no deja ponerlo desde una página web) quedan plegados para quien los quiera:
+// abiertos de entrada confundían a la mayoría.
+function LinkHelp({ linkReady, lost = false }: { linkReady: boolean; lost?: boolean }) {
+  return <div className="pet-share-help">
+    <p>{linkReady ? "✓ El link de su página quedó copiado." : "La imagen ya tiene la dirección de su página."}</p>
+    <details>
+      <summary>¿Cómo hago que el link se pueda tocar?</summary>
+      <ol className="pet-share-steps">
+        <li>En tu historia de Instagram tocá <b>stickers</b> y elegí <b>“Enlace”</b>.</li>
+        <li><b>Pegá el link</b> y ponelo sobre la dirección blanca.</li>
+        {lost && <li>En Facebook o en un estado de WhatsApp, pegalo en el texto: ahí ya se puede tocar.</li>}
+      </ol>
+    </details>
+  </div>;
+}
+
 export function PetSharePanel({ path, petName, lost, lostZone = "", female = false, version }: Props) {
   const [files, setFiles] = useState<Partial<Record<Kind, { file: File; preview: string }>>>({});
   const [failed, setFailed] = useState(false);
@@ -98,21 +116,14 @@ export function PetSharePanel({ path, petName, lost, lostZone = "", female = fal
     return <button type="button" key={kind} className="pet-share-option" disabled={!ready} onClick={() => shareImage(kind)}>
       <span className="pet-share-thumb" data-kind={kind}>{/* eslint-disable-next-line @next/next/no-img-element -- imagen recién generada */}{ready ? <img src={ready.preview} alt="" /> : failed ? "!" : <i className="spin" aria-hidden="true" />}</span>
       <span><strong><FiImage aria-hidden="true" /> Compartir imagen</strong>
-        <small>{failed && !ready ? "No pudimos prepararla. Cerrá y probá de nuevo." : !ready ? "Preparando la imagen…" : lost ? "Para historias, estados, el feed o grupos de Facebook. Instagram te pregunta dónde." : "Para historias, estados de WhatsApp o el feed. Instagram te pregunta dónde."}</small></span>
+        <small>{failed && !ready ? "No pudimos prepararla. Cerrá y probá de nuevo." : !ready ? "Preparando la imagen…" : lost ? "Para historias, estados o grupos de Facebook." : "Para tu historia o tu estado de WhatsApp."}</small></span>
       {download && <FiDownload className="pet-share-go" aria-label="Descargar" />}
     </button>;
   };
 
   return <>
     {option("historia")}
-    {/* La imagen no lleva el link tocable (Instagram no lo deja poner desde una página web): se
-        agrega con el sticker "Enlace". Mucha gente no sabe dónde está: los pasos, cortitos. */}
-    {storyTapped && <ol className="pet-share-steps">
-      <li>Elegí <b>Instagram</b> y después <b>Historia</b>.</li>
-      <li>Tocá el ícono de <b>stickers</b> y elegí <b>“Enlace”</b>.</li>
-      <li><b>Pegá el link</b>{linkReady ? " (ya está copiado)" : " (se copia solo al tocar la imagen)"} y ponelo sobre la dirección blanca. En “Personalizar texto” podés poner <b>{lost ? "Avisá acá si lo ves 🐾" : "Conocé su chapita 🐾"}</b>.</li>
-    </ol>}
-    {lost && <p className="pet-share-tip">En Facebook o en un estado de WhatsApp, pegá el link en el texto: ahí se puede tocar.</p>}
+    {storyTapped && <LinkHelp linkReady={linkReady} lost={lost} />}
     <button type="button" className="pet-share-option" onClick={shareLink}>
       <span className="pet-share-thumb is-icon"><FiLink aria-hidden="true" /></span>
       <span><strong>{copied ? "¡Link copiado!" : "Enviar link"}</strong><small>{lost ? "Por WhatsApp o donde quieras. Se abre con su foto y el aviso." : "Por WhatsApp o donde quieras. Se ve con su foto."}</small></span>
@@ -171,11 +182,7 @@ export function PetStoryShareButton({ path, petName, version, className = "", la
     <button type="button" className={className} disabled={!file} onClick={share}>
       {icon}{file ? label : failed ? "No pudimos prepararla" : "Preparando tu historia…"}
     </button>
-    {done === "shared" && <ol className="pet-share-steps">
-      <li>Elegí <b>Instagram</b> y después <b>Historia</b>.</li>
-      <li>Tocá el ícono de <b>stickers</b> y elegí <b>“Enlace”</b>.</li>
-      <li><b>Pegá el link</b>{linkReady ? " (ya está copiado)" : ""} y ponelo sobre la dirección blanca.</li>
-    </ol>}
+    {done === "shared" && <LinkHelp linkReady={linkReady} />}
     {done === "downloaded" && <p className="pet-share-tip">Listo, se descargó la imagen. Pasala al celu para subirla a tu historia{linkReady ? "; el link de su página quedó copiado" : ""}.</p>}
   </>;
 }

@@ -48,7 +48,7 @@ async function setup() {
   const { data: batch } = await admin.from("tag_batches").select("id,owner_id").order("created_at").limit(1).single();
   const { data: tag, error } = await admin.from("landings").insert({
     owner_id: batch!.owner_id, client_id: null, business_type: "pet", template: "professional", plan: "lifetime", published: false,
-    business_name: "Chapita e2e", slug: newTagSlug(), batch_id: batch!.id, tag_number: 9999, button_style: { pet: {} },
+    business_name: "Chapita 9999", slug: newTagSlug(), batch_id: batch!.id, tag_number: 9999, button_style: { pet: {} },
   }).select("id").single();
   if (error) throw error;
   const code = newActivationCode();
@@ -125,9 +125,19 @@ async function run() {
     await clickText("Sí, activar con este email");
     check("Activar: abre el paso 1", await waitFor("document.body.innerText.toLowerCase().includes('paso 1 de 3')", 40));
     check("Activar: sin cartelito verde", !(await js("Boolean(document.querySelector('.toast-wrap'))")));
-    await clickText("Saltear por ahora");
+    // Paso 1, el nombre: al pasar se guarda (sin publicar).
     await type(".pet-wizard-field input", "Toby e2e");
     await clickText("Siguiente");
+    check("Paso 1: pasa a la foto con el nombre", await waitFor("document.body.innerText.includes('Subí una foto de Toby e2e')", 20));
+    const { data: halfway } = await admin.from("landings").select("business_name,published").eq("id", data.tagId).single();
+    check("Paso 1: el nombre quedó guardado, sin publicar", halfway?.business_name === "Toby e2e" && !halfway?.published, `${halfway?.business_name} · publicada: ${halfway?.published}`);
+    // Se va a Mis chapitas a mitad de camino: la ve "Sin terminar" y al volver sigue en la foto.
+    await click(".pet-editor-portal");
+    check("A mitad de camino: Mis chapitas la muestra sin terminar", await waitFor("location.pathname === '/mi' && document.body.innerText.includes('Toby e2e') && document.body.innerText.includes('Sin terminar')", 30));
+    await go(`${BASE}/mi/chapita/${data.tagId}`);
+    check("A mitad de camino: al volver sigue en la foto", await waitFor("document.body.innerText.toLowerCase().includes('paso 2 de 3') && document.body.innerText.includes('Subí una foto de Toby e2e')", 30));
+    await clickText("Saltear por ahora");
+    await waitFor("document.body.innerText.toLowerCase().includes('paso 3 de 3')", 20);
     await type(".pet-wizard-field input", "351 555 1234");
     let started = Date.now();
     await clickText("Publicar mi chapita");
@@ -278,10 +288,16 @@ async function run() {
     const old = await fetch(`${BASE}/mascota/${published?.pet_slug}`, { redirect: "manual" });
     check("Link: el anterior redirige al actual", old.status === 307 && (old.headers.get("location") || "").includes(renamed?.pet_slug || "?"), `${old.status} → ${old.headers.get("location")}`);
 
-    // 7. Compartir desde Mis chapitas.
+    // 7. Mis chapitas con la mascota en casa: sin "Compartir" (solo aparece si se perdió).
     await go(`${BASE}/mi`);
-    await clickText("Compartir", ".mi-pet-actions button");
-    check("Mis chapitas: Compartir prepara las imágenes", await waitFor("document.querySelector('.pet-share-sheet')?.open && [...document.querySelectorAll('.pet-share-sheet .pet-share-option')].length >= 2 && ![...document.querySelectorAll('.pet-share-sheet .pet-share-option')].some((b) => b.disabled)", 40));
+    check("Mis chapitas: en casa no ofrece Compartir", await waitFor("Boolean(document.querySelector('.mi-pet-actions')) && !document.querySelector('.mi-pet-actions button')", 20));
+    // Perdida: "Compartir que se perdió" arriba, y prepara la imagen.
+    const { data: home } = await admin.from("landings").select("button_style").eq("id", data.tagId).single();
+    const homeStyle = home!.button_style as { pet: Record<string, unknown> };
+    await admin.from("landings").update({ button_style: { ...homeStyle, pet: { ...homeStyle.pet, lost: true } } }).eq("id", data.tagId);
+    await go(`${BASE}/mi`);
+    await click(".mi-pet-actions .is-urgent");
+    check("Mis chapitas: perdida, Compartir prepara las imágenes", await waitFor("document.querySelector('.pet-share-sheet')?.open && [...document.querySelectorAll('.pet-share-sheet .pet-share-option')].length >= 2 && ![...document.querySelectorAll('.pet-share-sheet .pet-share-option')].some((b) => b.disabled)", 40));
   } finally {
     chrome.close();
     await cleanupUser(data.userId);
