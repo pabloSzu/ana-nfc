@@ -39,6 +39,7 @@ export async function saveTagPrint(batchId: string, landingId: string, print: Ta
   const current = landing.button_style && typeof landing.button_style === "object" ? landing.button_style as Record<string, unknown> : {};
   const style = Object.fromEntries(Object.entries(current).filter(([key]) => key !== "print"));
   const clean = cleanTagPrint(print);
+  if ((print.art && !clean.art) || (print.front && !clean.front)) return false;
   const { error } = await supabase.from("landings").update({ button_style: Object.keys(clean).length ? { ...style, print: clean } : style }).eq("id", landingId).eq("owner_id", userId);
   return !error;
 }
@@ -75,19 +76,21 @@ export async function setTagPrintFailed(batchId: string, landingIds: string[], f
 // "Completar hoja": agrega al lote las chapitas que faltan para llenar la última hoja. Son de stock
 // (sin nombre), cada una con su código de activación, y siguen la numeración del lote (después de la
 // última, aunque ya esté activada). Igual que al crear el lote: si falla el código, no queda nada a medias.
-export async function addTagsToBatch(batchId: string, count: number, character = ""): Promise<{ ok: boolean; error?: string }> {
+export async function addTagsToBatch(batchId: string, count: number, character = "", copy?: TagPrint): Promise<{ ok: boolean; error?: string; createdId?: string }> {
   if (!ID.test(batchId) || !Number.isInteger(count) || count < 1 || count > BATCH_MAX) return { ok: false, error: "Cantidad inválida." };
   const supabase = await createClient();
   const { data: claims } = await supabase.auth.getClaims();
   const userId = String(claims?.claims?.sub || "");
   if (!userId) return { ok: false, error: "Se cerró la sesión. Volvé a entrar." };
-  const { data: batch } = await supabase.from("tag_batches").select("id").eq("id", batchId).eq("owner_id", userId).maybeSingle();
+  const { data: batch } = await supabase.from("tag_batches").select("id,tag_print_setup").eq("id", batchId).eq("owner_id", userId).maybeSingle();
   if (!batch) return { ok: false, error: "No encontré el lote." };
   const { data: last } = await supabase.from("landings").select("tag_number").eq("batch_id", batchId).order("tag_number", { ascending: false }).limit(1).maybeSingle();
   const start = (last?.tag_number || 0) + 1;
   const look = petLook(undefined);
   // El dibujo elegido para las nuevas (un genérico, por ejemplo); vacío = el automático del lote.
-  const print = cleanTagPrint({ character });
+  if (batch.tag_print_setup) return { ok: false, error: "El lote ya se marcó como impreso." };
+  const print = cleanTagPrint(copy ?? { character });
+  if (copy && (count !== 1 || !print.character || !print.color || (copy.art && !print.art) || (copy.front && !print.front))) return { ok: false, error: "El diseño de la copia no es válido." };
   const rows = Array.from({ length: count }, (_, index) => ({
     owner_id: userId, client_id: null, business_type: "pet", template: "professional", plan: "lifetime", published: false,
     business_name: `Chapita ${start + index}`, slug: newTagSlug(), batch_id: batchId, tag_number: start + index,
@@ -102,5 +105,5 @@ export async function addTagsToBatch(batchId: string, count: number, character =
   }
   revalidatePath(`/admin/chapitas/${batchId}`);
   revalidatePath(`/admin/chapitas/${batchId}/imprimir`);
-  return { ok: true };
+  return { ok: true, createdId: tags[0]?.id };
 }

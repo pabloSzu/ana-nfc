@@ -47,7 +47,9 @@ export default async function BatchesPage() {
         <div className="ch-progress" aria-label={`${count.active} de ${count.total} activadas`}><span style={{ width: `${(count.active / count.total) * 100}%` }} /></div>
       </div> : <div className="ch-batch-counts"><span>Sin chapitas</span></div>}
       <span className="ch-batch-go" aria-hidden="true">→</span>
-    </Link>{archived && <form action={setBatchArchived} className="ch-batch-restore"><input type="hidden" name="batchId" value={batch.id} /><input type="hidden" name="archive" value="false" /><PendingSubmitButton pendingText="Restaurando…">Restaurar</PendingSubmitButton></form>}</li>;
+    </Link>
+    {!archived && forSale > 0 && <Link className="ch-upload-art" prefetch={false} href={`/admin/chapitas/${batch.id}/imprimir#personalizar-mascota`} aria-label={`Subir mascota personalizada al lote ${batch.name}`}><IconPaw />Subir mascota personalizada</Link>}
+    {archived && <form action={setBatchArchived} className="ch-batch-restore"><input type="hidden" name="batchId" value={batch.id} /><input type="hidden" name="archive" value="false" /><PendingSubmitButton pendingText="Restaurando…">Restaurar</PendingSubmitButton></form>}</li>;
   })}</ul>;
 
   return <main className="shell admin-shell admin-library-page">

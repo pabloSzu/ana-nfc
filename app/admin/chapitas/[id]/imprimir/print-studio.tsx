@@ -14,12 +14,15 @@ import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type CSSProp
 import { flushSync } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { LuPrinter } from "react-icons/lu";
+import { LuPrinter, LuUpload } from "react-icons/lu";
 import { tagCutContourSvg } from "@/lib/pet-tags";
 import { CardBack, CardFront, DESIGN_ANIMAL, DESIGNS, FLAP_WIDTH, DESIGN_GROUPS, autoCardDesign, designClash, designLabel, designSays, isFlapCard, unit, unitNumber, type CardAnimal, type CardLayout, type DesignId } from "./card-designs";
 import { cleanTagPrint, isCat, isGenericCharacterId, TagBack, TagFront, isLightTagColor, TAG_CATS, TAG_CHARACTERS, TAG_COLORS, TAG_CUSTOM, TAG_DOGS, TAG_GENERIC, tagCharacterFor, type TagCharacterChoice, type TagCharacterId, type TagFrontStyle, type TagPrint, type VectorQr } from "./tag-face";
 import { addTagsToBatch, changePrintWorkflow, saveTagPrint, saveTagPrints, setTagPrintFailed } from "./actions";
 import { TAG_SETUP_KEYS, type PrintWorkflow, type PrintWorkflowAction } from "./print-workflow";
+import { ArtEditor } from "./art-editor";
+import TagDesigner from "./tag-designer";
+import type { CustomArt, FrontEdit } from "./custom-art";
 import CharacterPicker, { Face } from "./character-picker";
 import { qrImage, vectorQr } from "./qr-vector";
 import { vectorizeBackgrounds } from "./vector-backgrounds";
@@ -60,6 +63,8 @@ type Settings = {
   tagNames: Record<string, string>;
   tagCharacters: Record<string, TagCharacterId>;
   tagColors: Record<string, string>;
+  tagEdits: Record<string, FrontEdit>;
+  tagArt: Record<string, CustomArt>;
   tagCards: Record<string, DesignId>;
   cardMatch: boolean;
   tagHole: boolean;
@@ -68,16 +73,19 @@ type Settings = {
   paper: Paper;
 };
 
-const DEFAULTS: Settings = { design: "playful", cardLayout: "flap-a", flapWidth: 85, flapHeight: 55, flapFresh: false, cardScale: 100, size: "85x55", width: 85, height: 55, sides: "front", output: "sheet", cutLines: true, tagCutGuides: true, qrSize: 30, qrColor: "mix", tagSides: "both", tagOutput: "pairs", tagLayoutVersion: 2, tagCharacter: "mix", tagNames: {}, tagCharacters: {}, tagColors: {}, tagCards: {}, cardMatch: true, tagHole: false, paper: "A4", tagLayout: "v3", tagFront: "brand" };
+const DEFAULTS: Settings = { design: "playful", cardLayout: "flap-a", flapWidth: 85, flapHeight: 55, flapFresh: false, cardScale: 100, size: "85x55", width: 85, height: 55, sides: "front", output: "sheet", cutLines: true, tagCutGuides: true, qrSize: 30, qrColor: "mix", tagSides: "both", tagOutput: "pairs", tagLayoutVersion: 2, tagCharacter: "mix", tagNames: {}, tagCharacters: {}, tagColors: {}, tagCards: {}, tagArt: {}, tagEdits: {}, cardMatch: true, tagHole: false, paper: "A4", tagLayout: "v3", tagFront: "brand" };
+const MIX_COLORS = ["blue", "violet", "pink", "orange", "green"];
 const STORAGE_KEY = "bionfc-print-settings";
 // Lo de cada unidad no va al navegador: viene de la base (PrintItem.print).
-const UNIT_KEYS = ["tagNames", "tagCharacters", "tagColors", "tagCards"];
+const UNIT_KEYS = ["tagNames", "tagCharacters", "tagColors", "tagCards", "tagArt", "tagEdits"];
 const prefsOf = (value: Settings) => Object.fromEntries(Object.entries(value).filter(([key]) => !UNIT_KEYS.includes(key)));
 const savePrefs = (value: Settings) => { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(prefsOf(value))); } catch {} };
 const unitsOf = (entries: { id: string; print: TagPrint }[]) => ({
   tagNames: Object.fromEntries(entries.filter((entry) => entry.print.name).map((entry) => [entry.id, entry.print.name!])),
   tagCharacters: Object.fromEntries(entries.filter((entry) => entry.print.character).map((entry) => [entry.id, entry.print.character!])) as Record<string, TagCharacterId>,
   tagColors: Object.fromEntries(entries.filter((entry) => entry.print.color).map((entry) => [entry.id, entry.print.color!])),
+  tagEdits: Object.fromEntries(entries.filter(entry => entry.print.front).map(entry => [entry.id, entry.print.front!])),
+  tagArt: Object.fromEntries(entries.filter(entry => entry.print.art).map(entry => [entry.id, entry.print.art!])),
   tagCards: Object.fromEntries(entries.filter((entry) => entry.print.card).map((entry) => [entry.id, entry.print.card!])) as Record<string, DesignId>,
 });
 // Hoja A4 (o A3, para imprenta o impresora grande) con 7 mm de margen (casi todas las impresoras
@@ -225,7 +233,14 @@ export default function PrintStudio({ batchId, batchName, items: sources, host, 
   };
   // Lo de cada unidad también está en la base: al deshacer se vuelve a guardar lo que cambió (y lo
   // que tenía un guardado esperando, para que ese guardado viejo no pise lo restaurado).
-  const unitPrint = (value: Settings, id: string): TagPrint => cleanTagPrint({ name: value.tagNames[id], character: value.tagCharacters[id], color: value.tagColors[id], card: value.tagCards[id] });
+  const unitPrint = (value: Settings, id: string): TagPrint => cleanTagPrint({ name: value.tagNames[id], character: value.tagCharacters[id], color: value.tagColors[id], front: value.tagEdits[id], art: value.tagArt[id], card: value.tagCards[id] });
+  // Evitar que varios dibujos juntos excedan el límite del pedido.
+  const saveGroups = async (units: { id: string; print: TagPrint }[]) => {
+    const plain = units.filter(unit => !unit.print.art);
+    const requests = units.filter(unit => unit.print.art).map(unit => saveTagPrint(batchId, unit.id, unit.print));
+    if (plain.length) requests.push(saveTagPrints(batchId, plain));
+    return (await Promise.all(requests)).every(Boolean);
+  };
   const manyPending = useRef<string[]>([]);
   const restore = (target: Settings) => {
     const changed = allItems.filter((item) => JSON.stringify(unitPrint(settings, item.id)) !== JSON.stringify(unitPrint(target, item.id))).map((item) => item.id);
@@ -239,7 +254,7 @@ export default function PrintStudio({ batchId, batchName, items: sources, host, 
     setEditorNotice(null);
     if (ids.length) {
       setSaveState("saving");
-      saveTagPrints(batchId, ids.map((id) => ({ id, print: unitPrint(target, id) }))).then((ok) => setSaveState(ok ? "saved" : "error"), () => setSaveState("error"));
+      saveGroups(ids.map((id) => ({ id, print: unitPrint(target, id) }))).then((ok) => setSaveState(ok ? "saved" : "error"), () => setSaveState("error"));
     }
     flashCards(changed);
   };
@@ -292,9 +307,6 @@ export default function PrintStudio({ batchId, batchName, items: sources, host, 
   const single = mode === "cards" && settings.output === "single";
   const paper: Paper = settings.paper in PAPERS ? settings.paper : "A4";
   const layoutLabel = LAYOUTS.find((layout) => layout.value === settings.tagLayout)?.label || LAYOUTS[0].label;
-  // Las pruebas se pueden elegir únicamente en localhost. Aunque quedara una preferencia vieja,
-  // una pantalla no local vuelve al frente nuevo estable.
-  // El frente es siempre "Nuevo" (brand), en la compu y en bionfc.com: no hay para elegir.
   const frontStyle: TagFrontStyle = "brand";
   const PAGE = { ...PAPERS[paper], margin: PAGE_MARGIN };
 
@@ -345,12 +357,12 @@ export default function PrintStudio({ batchId, batchName, items: sources, host, 
   const bleedStyle = { width: `${width + BLEED * 2}mm`, height: `${height + BLEED * 2}mm`, borderWidth: `${BLEED}mm`, fontSize: `${cardScale}mm` };
   const singlePage = { width: width + (BLEED + MARKS) * 2, height: height + (BLEED + MARKS) * 2 };
   const gridStyle = (cols: number, cellWidth: number, gap: number) => ({ gridTemplateColumns: `repeat(${cols}, ${cellWidth}mm)`, gap: `${gap}mm` });
-  const printOf = (id: string, patch: TagPrint): TagPrint => ({ name: settings.tagNames[id], character: settings.tagCharacters[id], color: settings.tagColors[id], card: settings.tagCards[id], ...patch });
+  const printOf = (id: string, patch: TagPrint): TagPrint => ({ name: settings.tagNames[id], character: settings.tagCharacters[id], color: settings.tagColors[id], front: settings.tagEdits[id], art: settings.tagArt[id], card: settings.tagCards[id], ...patch });
   const tagBackDesign = (layout: Settings["tagLayout"]) => layout === "v2" ? "v2" : layout === "v3" ? "v3" : layout === "v4" ? "v4" : "classic";
   const setTagName = (id: string, name: string) => {
     const cleanName = name.slice(0, 14);
     const tagNames = { ...settings.tagNames, [id]: cleanName };
-    if (cleanName.trim() && isGenericCharacterId(settings.tagCharacters[id] || "")) {
+    if (!settings.tagArt[id] && cleanName.trim() && isGenericCharacterId(settings.tagCharacters[id] || "")) {
       const tagCharacters = { ...settings.tagCharacters };
       delete tagCharacters[id];
       update({ tagNames, tagCharacters }, `name:${id}`);
@@ -375,7 +387,7 @@ export default function PrintStudio({ batchId, batchName, items: sources, host, 
     const tagNames = { ...settings.tagNames }; delete tagNames[id];
     const tagCharacters = { ...settings.tagCharacters, [id]: character };
     update({ tagNames, tagCharacters });
-    saveUnit(id, { character, color: settings.tagColors[id], card: settings.tagCards[id] });
+    saveUnit(id, printOf(id, { character, name: undefined }));
     setEditorNotice({ id, message: previousName ? `Quitamos “${previousName}” y aplicamos el diseño genérico.` : "Diseño genérico aplicado." });
   };
   // delay: el selector de color libre manda un cambio por cada movimiento; se guarda al soltar.
@@ -394,11 +406,8 @@ export default function PrintStudio({ batchId, batchName, items: sources, host, 
       ? chosen
       : tagCharacterFor(settings.tagCharacter, item.number - 1);
   };
-  const colorOf = (item: PrintItem) => {
-    const choice = settings.tagColors[item.id] || settings.qrColor;
-    const mix = ["blue", "violet", "pink", "orange", "green"];
-    return choice === "mix" ? mix[(item.number - 1) % mix.length] : choice;
-  };
+  const automaticColor = (item: PrintItem) => settings.qrColor === "mix" ? MIX_COLORS[(item.number - 1) % MIX_COLORS.length] : settings.qrColor;
+  const colorOf = (item: PrintItem) => settings.tagColors[item.id] || automaticColor(item);
   // El estilo de la tarjeta de cada unidad: el fijado a mano o el automático según su animal.
   const animalOf = (item: PrintItem): CardAnimal => {
     const id = characterOf(item);
@@ -666,7 +675,7 @@ export default function PrintStudio({ batchId, batchName, items: sources, host, 
   const printRef = useRef(printNow);
   useEffect(() => { printRef.current = printNow; });
   useEffect(() => {
-    const key = (event: globalThis.KeyboardEvent) => { if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "p") { event.preventDefault(); printRef.current(); } };
+    const key = (event: globalThis.KeyboardEvent) => { if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "p") { event.preventDefault(); if (!document.querySelector(".td-dialog[open]")) printRef.current(); } };
     // Si igual se imprime por otro lado (menú del navegador), al menos se cambia a vector.
     const before = () => { flushSync(() => setPrintArt(true)); restoreBackgrounds.current(); restoreBackgrounds.current = vectorizeBackgrounds(sheetsRef.current); };
     const after = () => { setPrintArt(false); restoreBackgrounds.current(); restoreBackgrounds.current = () => {}; };
@@ -677,9 +686,44 @@ export default function PrintStudio({ batchId, batchName, items: sources, host, 
   }, []);
   const inOrderRef = useRef(inOrder);
   useEffect(() => { inOrderRef.current = inOrder; });
+  const [editing, setEditing] = useState<string | null>(null);
+  const editingItem = items.find(item => item.id === editing);
+  const canEdit = (id: string) => mode === "qr" && (!locked || pendingIds.has(id));
+  const openDesigner = (id: string) => {
+    if (canEdit(id)) setEditing(id);
+  };
+  const applyDesign = (id: string, print: TagPrint) => {
+    const changed = cleanTagPrint(print);
+    function assign<T>(values: Record<string, T>, value?: T) {
+      const result = { ...values };
+      if (value === undefined) delete result[id]; else result[id] = value;
+      return result;
+    }
+    update({
+      tagNames: assign(settings.tagNames, changed.name),
+      tagCharacters: assign(settings.tagCharacters, changed.character),
+      tagColors: assign(settings.tagColors, changed.color),
+      tagArt: assign(settings.tagArt, changed.art),
+      tagEdits: assign(settings.tagEdits, changed.front),
+    });
+    saveUnit(id, changed);
+    setEditorNotice(null);
+    setEditing(null);
+  };
+  const [copyId, setCopyId] = useState("");
+  const duplicateDesign = async (print: TagPrint) => {
+    const result = await addTagsToBatch(batchId, 1, "", print);
+    if (!result.ok || !result.createdId) throw new Error(result.error || "No se pudo crear la copia.");
+    setShowFailedOnly(false);
+    setShowPendingOnly(false);
+    setEditing(null);
+    setCopyId(result.createdId);
+    setToast("Copia agregada al final del lote con QR y código propios.");
+    router.refresh();
+  };
   const pickProps = (id: string) => ({
     "data-pick": id,
-    onClick: (event: MouseEvent<HTMLElement>) => { if (justBanded.current) return; selectItem(id, event); },
+    onClick: (event: MouseEvent<HTMLElement>) => { if (justBanded.current) return; selectItem(id, event); if (!event.shiftKey && !event.ctrlKey && !event.metaKey) openDesigner(id); },
   });
   // Arriba de cada hoja: elegirla entera y, en la última si quedó con lugares, completarla.
   // Se elige con qué llenarla: lo automático del lote o un genérico para todas. Las nuevas quedan
@@ -713,7 +757,7 @@ export default function PrintStudio({ batchId, batchName, items: sources, host, 
     if (!fresh.length) return;
     for (const item of fresh) knownIds.current.add(item.id);
     const units = unitsOf(fresh);
-    const merge = (value: Settings): Settings => ({ ...value, tagNames: { ...value.tagNames, ...units.tagNames }, tagCharacters: { ...value.tagCharacters, ...units.tagCharacters }, tagColors: { ...value.tagColors, ...units.tagColors }, tagCards: { ...value.tagCards, ...units.tagCards } });
+    const merge = (value: Settings): Settings => ({ ...value, tagNames: { ...value.tagNames, ...units.tagNames }, tagCharacters: { ...value.tagCharacters, ...units.tagCharacters }, tagColors: { ...value.tagColors, ...units.tagColors }, tagEdits: { ...value.tagEdits, ...units.tagEdits }, tagArt: { ...value.tagArt, ...units.tagArt }, tagCards: { ...value.tagCards, ...units.tagCards } });
     history.current.past = history.current.past.map(merge);
     history.current.future = history.current.future.map(merge);
     setSettings(merge);
@@ -727,6 +771,13 @@ export default function PrintStudio({ batchId, batchName, items: sources, host, 
   // "Ver su tarjeta" / "Ver su chapita": la unidad elegida es la misma en las dos pestañas; se
   // cambia de pestaña y, ya dibujada, se lleva a la vista y brilla un momento.
   const [jump, setJump] = useState(0);
+  useEffect(() => {
+    if (!copyId || !items.some(item => item.id === copyId)) return;
+    setPicked([copyId]);
+    setPreviewId(copyId);
+    setCopyId("");
+    setJump(count => count + 1);
+  }, [copyId, items]);
   const showPartner = () => { setMode(mode === "qr" ? "cards" : "qr"); setJump((count) => count + 1); };
   useEffect(() => {
     if (!jump) return;
@@ -747,8 +798,10 @@ export default function PrintStudio({ batchId, batchName, items: sources, host, 
   };
   const selectItemFromKeyboard = (event: KeyboardEvent<HTMLElement>, id: string) => {
     if (event.key === "Enter" || event.key === " ") {
+      if (event.target !== event.currentTarget) return;
       event.preventDefault();
       selectItem(id);
+      openDesigner(id);
     }
   };
   const pickedItems = items.filter((item) => picked.includes(item.id));
@@ -805,14 +858,14 @@ export default function PrintStudio({ batchId, batchName, items: sources, host, 
   const shared = (values: Record<string, string>) => { const first = values[pickedIds[0]] || ""; return pickedIds.every((id) => (values[id] || "") === first) ? first : ""; };
   const pickedNamed = pickedIds.filter((id) => settings.tagNames[id]?.trim());
   const pickedStock = pickedIds.filter((id) => !settings.tagNames[id]?.trim());
-  const saveMany = (ids: string[], tagNames: Record<string, string>, tagCharacters: Record<string, TagCharacterId>, tagColors: Record<string, string>, delay = 0) => {
-    const units = ids.map((id) => ({ id, print: cleanTagPrint({ name: tagNames[id], character: tagCharacters[id], color: tagColors[id], card: settings.tagCards[id] }) }));
+  const saveMany = (ids: string[], tagNames: Record<string, string>, tagCharacters: Record<string, TagCharacterId>, tagColors: Record<string, string>, delay = 0, tagArt = settings.tagArt, tagEdits = settings.tagEdits) => {
+    const units = ids.map((id) => ({ id, print: cleanTagPrint({ name: tagNames[id], character: tagCharacters[id], color: tagColors[id], front: tagEdits[id], art: tagArt[id], card: settings.tagCards[id] }) }));
     clearTimeout(saveTimers.current.many);
     setSaveState("saving");
     manyPending.current = ids;
     saveTimers.current.many = setTimeout(() => {
       manyPending.current = [];
-      saveTagPrints(batchId, units).then((ok) => setSaveState(ok ? "saved" : "error"), () => setSaveState("error"));
+      saveGroups(units).then((ok) => setSaveState(ok ? "saved" : "error"), () => setSaveState("error"));
     }, delay);
   };
   // pick: el animal de cada una (por su lugar entre las elegidas, para las mezclas). dropNames: un
@@ -842,7 +895,7 @@ export default function PrintStudio({ batchId, batchName, items: sources, host, 
       ],
     });
   };
-  const MIX_COLORS = ["blue", "violet", "pink", "orange", "green"];
+
   const setManyColor = (pick: (index: number) => string, delay = 0) => {
     const tagColors = { ...settings.tagColors };
     pickedIds.forEach((id, index) => { const color = pick(index); if (color) tagColors[id] = color; else delete tagColors[id]; });
@@ -873,11 +926,19 @@ export default function PrintStudio({ batchId, batchName, items: sources, host, 
   const resetMany = () => {
     const tagNames = { ...settings.tagNames }, tagCharacters = { ...settings.tagCharacters }, tagColors = { ...settings.tagColors };
     for (const id of pickedIds) { delete tagNames[id]; delete tagCharacters[id]; delete tagColors[id]; }
-    update({ tagNames, tagCharacters, tagColors });
-    saveMany(pickedIds, tagNames, tagCharacters, tagColors);
+    const tagArt = { ...settings.tagArt };
+    const tagEdits = { ...settings.tagEdits };
+    for (const id of pickedIds) { delete tagArt[id]; delete tagEdits[id]; }
+    update({ tagNames, tagCharacters, tagColors, tagArt, tagEdits });
+    saveMany(pickedIds, tagNames, tagCharacters, tagColors, 0, tagArt, tagEdits);
     flashCards(pickedIds);
   };
   const panelRef = useRef<HTMLElement>(null);
+  const openArt = () => {
+    const panel = panelRef.current;
+    panel?.querySelector(".ps-unit-nav")?.scrollIntoView({ block: "start" });
+    panel?.querySelector<HTMLInputElement>(".ps-art-upload input")?.click();
+  };
   // Al pasar a varias, el panel baja solo hasta "2 · Personalizar unidades" (sin cambiar el orden de los pasos).
   useEffect(() => {
     const panel = panelRef.current, title = panel?.querySelector<HTMLElement>(".ps-personalize-title");
@@ -903,7 +964,9 @@ export default function PrintStudio({ batchId, batchName, items: sources, host, 
     const tagNames = { ...settings.tagNames }; delete tagNames[id];
     const tagCharacters = { ...settings.tagCharacters }; delete tagCharacters[id];
     const tagColors = { ...settings.tagColors }; delete tagColors[id];
-    update({ tagNames, tagCharacters, tagColors });
+    const tagArt = { ...settings.tagArt }; delete tagArt[id];
+    const tagEdits = { ...settings.tagEdits }; delete tagEdits[id];
+    update({ tagNames, tagCharacters, tagColors, tagArt, tagEdits });
     saveUnit(id, settings.tagCards[id] ? { card: settings.tagCards[id] } : {});
     setEditorNotice(null);
   };
@@ -926,7 +989,7 @@ export default function PrintStudio({ batchId, batchName, items: sources, host, 
   };
   const tagArtwork = (item: PrintItem, side: "front" | "back", suffix: string) => <div className="ps-tag-ring">
     {side === "front"
-      ? <TagFront design={frontStyle} id={`${item.id}-${suffix}-front`} diameter={qrSize} color={colorOf(item)} character={characterOf(item)} name={settings.tagNames[item.id] || ""} hole={settings.tagHole} vectorArt={printArt} />
+      ? <TagFront design={frontStyle} front={settings.tagEdits[item.id]} custom={settings.tagArt[item.id]} id={`${item.id}-${suffix}-front`} diameter={qrSize} color={colorOf(item)} character={characterOf(item)} name={settings.tagNames[item.id] || ""} hole={settings.tagHole} vectorArt={printArt} />
       : <TagBack id={`${item.id}-${suffix}-back`} qr={item.tagQr} diameter={qrSize} color={colorOf(item)} design={tagBackDesign(settings.tagLayout)} hole={settings.tagHole} />}
     {settings.tagCutGuides && <svg className="ps-cut-contour" viewBox="0 0 100 100" width={`${qrSize}mm`} height={`${qrSize}mm`} overflow="visible" aria-hidden="true">
       <g id={`CUT_CONTOUR-${item.id}-${suffix}-${side}`} fill="none" stroke="#ff00ff" strokeWidth=".01mm">
@@ -958,6 +1021,15 @@ export default function PrintStudio({ batchId, batchName, items: sources, host, 
         <button type="button" role="tab" aria-selected={mode === "cards"} className={mode === "cards" ? "is-on" : ""} onClick={() => setMode("cards")}><b>2</b>Tarjetas</button>
       </div>
 
+      {mode === "qr" && previewItem && <div className="ps-upload-entry" id="personalizar-mascota">
+        {!editableSelection ? <small>Para subir una mascota personalizada, elegí la chapita impresa y tocá «Reabrir edición» en la hoja.</small>
+          : multi ? <small>Elegí una sola chapita para subir una mascota personalizada.</small>
+          : <>
+            <button type="button" className="ps-upload-action" onClick={() => openDesigner(previewItem.id)}>Editar diseño{!locked && " o duplicar"}</button>
+            <button type="button" className="ps-upload-action td-secondary" onClick={openArt}><LuUpload aria-hidden="true" />{settings.tagArt[previewItem.id] ? "Cambiar dibujo principal" : "Subir mascota personalizada"}</button>
+            <small>SVG para la chapita {unitNumber(previewItem.number)} · Tocá otra en la hoja para cambiarla.</small>
+          </>}
+      </div>}
       {!canMarkResults && <p className="ps-local" role="status">Podés imprimir. Para marcar chapitas como «Salió mal» o «Salió bien», falta actualizar la base de datos.</p>}
       {workflow && <fieldset className="ps-group ps-workflow"><legend>Avance del lote</legend>
         <p><strong>Chapitas:</strong> {locked ? "Impresas · diseño bloqueado" : "Por imprimir"}{pendingItems.length > 0 && ` · ${pendingItems.length} por volver a imprimir`}</p>
@@ -1024,7 +1096,7 @@ export default function PrintStudio({ batchId, batchName, items: sources, host, 
           return <button key={layout.value} type="button" className={`ps-layout is-${layout.value}${on ? " is-on" : ""}`} aria-pressed={on} onClick={() => update({ tagLayout: layout.value })}>
             {on && <em>✓ Elegido</em>}
             {previewItem && <span className="ps-layout-faces" aria-hidden="true">
-              <TagFront design={frontStyle} id={`layout-${layout.value}-${previewItem.id}-front`} diameter={14} color={colorOf(previewItem)} character={characterOf(previewItem)} name={settings.tagNames[previewItem.id] || ""} />
+              <TagFront design={frontStyle} front={settings.tagEdits[previewItem.id]} custom={settings.tagArt[previewItem.id]} id={`layout-${layout.value}-${previewItem.id}-front`} diameter={14} color={colorOf(previewItem)} character={characterOf(previewItem)} name={settings.tagNames[previewItem.id] || ""} />
               <TagBack id={`layout-${layout.value}-${previewItem.id}-back`} qr={previewItem.tagQr} diameter={14} color={colorOf(previewItem)} design={tagBackDesign(layout.value)} />
             </span>}
             <strong><b>{index + 1}</b>{layout.label}</strong>
@@ -1091,6 +1163,7 @@ export default function PrintStudio({ batchId, batchName, items: sources, host, 
           return <div className="ps-unit-editor ps-multi-editor">
             <div className="ps-multi-summary">
               <p><b>{pickedItems.length} elegidas</b>{!!pickedNamed.length && <span> · {pickedNamed.length} con nombre</span>}{!!pickedNamed.length && !!pickedStock.length && <span> · {pickedStock.length} de stock</span>}</p>
+              {pickedIds.some(id => settings.tagArt[id]) && <p className="ps-editor-notice">Los dibujos propios se conservan al cambiar la raza. Para quitarlos, editá cada chapita o restablecé la selección.</p>}
               <div className="ps-multi-faces" aria-label="Chapitas elegidas">
                 {shown.map((item) => <button key={item.id} type="button" title={`${unit(item.number)}${settings.tagNames[item.id]?.trim() ? ` · ${settings.tagNames[item.id].trim()}` : ""} — editar solo esta`} onClick={() => selectItem(item.id)}><Face id={characterOf(item)} color={colorOf(item)} size={30} /></button>)}
                 {pickedItems.length > shown.length && <span>+{pickedItems.length - shown.length}</span>}
@@ -1155,7 +1228,16 @@ export default function PrintStudio({ batchId, batchName, items: sources, host, 
           <label>Nombre <small>Opcional · vacío para stock</small><input value={settings.tagNames[previewItem.id] || ""} maxLength={14} placeholder="Ej: Luna" onChange={(event) => setTagName(previewItem.id, event.target.value)} /></label>
           <span className="ps-editor-label">Animal</span>
           {editorNotice?.id === previewItem.id && <p className="ps-editor-notice" role="status">{editorNotice.message}</p>}
-          <CharacterPicker value={settings.tagCharacters[previewItem.id] || ""} auto={tagCharacterFor(settings.tagCharacter, previewItem.number - 1)} color={colorOf(previewItem)} name={settings.tagNames[previewItem.id] || ""} onChange={(id) => setTagCharacter(previewItem.id, id)} onChooseGeneric={(id) => setGenericCharacter(previewItem.id, id)} />
+          {!settings.tagArt[previewItem.id] && <CharacterPicker onUpload={openArt} value={settings.tagCharacters[previewItem.id] || ""} auto={tagCharacterFor(settings.tagCharacter, previewItem.number - 1)} color={colorOf(previewItem)} name={settings.tagNames[previewItem.id] || ""} onChange={(id) => setTagCharacter(previewItem.id, id)} onChooseGeneric={(id) => setGenericCharacter(previewItem.id, id)} />}
+          <ArtEditor key={previewItem.id} art={settings.tagArt[previewItem.id]} named={!!settings.tagNames[previewItem.id]?.trim()} onChange={(art) => {
+            const id = previewItem.id;
+            const tagArt = { ...settings.tagArt };
+            if (art) tagArt[id] = art; else delete tagArt[id];
+            const adjusting = art && art.main === settings.tagArt[id]?.main && art.paws === settings.tagArt[id]?.paws;
+            update({ tagArt }, adjusting ? "art:" + id : undefined);
+            saveUnit(id, printOf(id, { art }), adjusting ? 500 : 0);
+            setEditorNotice(null);
+          }} />
           <span className="ps-editor-label">Color</span>
           <div className="ps-colors ps-unit-colors">
             <button type="button" className={`ps-auto-color${!settings.tagColors[previewItem.id] ? " is-on" : ""}`} onClick={() => setTagColor(previewItem.id, "")} aria-label="Color automático" title="Color automático"><span className="is-auto">A</span><small>Auto</small></button>
@@ -1243,7 +1325,7 @@ export default function PrintStudio({ batchId, batchName, items: sources, host, 
       {mode === "qr" && previewItem && <section className="ps-tag-overview" aria-label={`Vista del código ${previewItem.code}`}>
         <div className="ps-tag-overview-head"><div><small>VISTA PREVIA</small><h2>{unit(previewItem.number)} · {previewItem.code}</h2></div><div className="ps-overview-side"><span>{settings.tagNames[previewItem.id]?.trim() || "Sin nombre · stock"}</span><button type="button" className="ps-partner" onClick={showPartner}>Ver su tarjeta <i aria-hidden="true">→</i></button></div></div>
         <div className="ps-tag-overview-pair">
-          <figure><TagFront design={frontStyle} id={`preview-${previewItem.id}-front`} diameter={60} color={colorOf(previewItem)} character={characterOf(previewItem)} name={settings.tagNames[previewItem.id] || ""} hole={settings.tagHole} /><figcaption>Frente</figcaption></figure>
+          <figure><button className="td-preview" type="button" disabled={!canEdit(previewItem.id)} onClick={() => { selectItem(previewItem.id); openDesigner(previewItem.id); }}><TagFront design={frontStyle} front={settings.tagEdits[previewItem.id]} custom={settings.tagArt[previewItem.id]} id={`preview-${previewItem.id}-front`} diameter={60} color={colorOf(previewItem)} character={characterOf(previewItem)} name={settings.tagNames[previewItem.id] || ""} hole={settings.tagHole} /></button><figcaption>{canEdit(previewItem.id) ? "Editar frente · Duplicar" : "Frente"}</figcaption></figure>
           <figure><TagBack id={`preview-${previewItem.id}-back`} qr={previewItem.tagQr} diameter={60} color={colorOf(previewItem)} design={tagBackDesign(settings.tagLayout)} hole={settings.tagHole} /><figcaption>Dorso · {layoutLabel}</figcaption></figure>
         </div>
       </section>}
@@ -1323,6 +1405,12 @@ export default function PrintStudio({ batchId, batchName, items: sources, host, 
         </section>}
       </div>)}
     </main>
+    {editingItem && canEdit(editingItem.id) && <TagDesigner key={editingItem.id} initial={printOf(editingItem.id, {})}
+      number={unitNumber(editingItem.number)} diameter={qrSize} hole={settings.tagHole}
+      auto={tagCharacterFor(settings.tagCharacter, editingItem.number - 1)}
+      autoColor={automaticColor(editingItem)}
+      cancel={() => setEditing(null)} save={print => applyDesign(editingItem.id, print)}
+      duplicate={locked || filling ? undefined : duplicateDesign} />}
     {ask && <div className="ps-modal" role="presentation" onClick={() => setAsk(null)}>
       <div className="ps-modal-box" role="alertdialog" aria-modal="true" aria-labelledby="ps-modal-title" onClick={(event) => event.stopPropagation()}>
         <h3 id="ps-modal-title">{ask.title}</h3>

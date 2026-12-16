@@ -108,7 +108,7 @@ export default async function BatchPage({ params, searchParams }: { params: Prom
       <Link className="ch-action is-print" href={`/admin/chapitas/${id}/imprimir`} target="_blank">
         <span className="ch-action-icon"><IconPrinter /></span>
         <strong>Impresión</strong>
-        <small>Primero las chapitas, después las tarjetas del paquete. Listas para cortar.</small>
+        <small>Subí una mascota personalizada en SVG y prepará las chapitas y tarjetas del lote.</small>
         <span className="ch-action-go">Abrir el estudio →</span>
       </Link>
       <Link className="ch-action is-verify" href="/admin/chapitas/verificar">

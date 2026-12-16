@@ -26,7 +26,7 @@ export const Face = memo(function Face({ id, color, size }: { id: TagCharacterId
 
 // value: el elegido para esta unidad ("" = automático); auto: el que le toca si es automático.
 // mixed: varias chapitas elegidas con animales distintos (se ve "Varios" en vez de uno que no es de todas).
-export default function CharacterPicker({ value, auto, color, name, mixed = false, onChange, onChooseGeneric }: { value: TagCharacterId | ""; auto: TagCharacterId; color: string; name: string; mixed?: boolean; onChange: (id: TagCharacterId | "") => void; onChooseGeneric: (id: TagCharacterId) => void }) {
+export default function CharacterPicker({ value, auto, color, name, mixed = false, onUpload, onChange, onChooseGeneric }: { value: TagCharacterId | ""; auto: TagCharacterId; color: string; name: string; mixed?: boolean; onUpload?: () => void; onChange: (id: TagCharacterId | "") => void; onChooseGeneric: (id: TagCharacterId) => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   // La grilla (decenas de dibujitos) se arma solo con el modal abierto: si no, se rehacía en cada clic del estudio.
   const [isOpen, setIsOpen] = useState(false);
@@ -87,8 +87,11 @@ export default function CharacterPicker({ value, auto, color, name, mixed = fals
             <button type="button" role="tab" aria-selected={!query && tab === "dogs"} className={!query && tab === "dogs" ? "is-on" : ""} onClick={() => { setTab("dogs"); setQuery(""); setPendingFamily(null); }}>🐶 Perritos <span>{dogFamilyCount}</span></button>
             <button type="button" role="tab" aria-selected={!query && tab === "cats"} className={!query && tab === "cats" ? "is-on" : ""} onClick={() => { setTab("cats"); setQuery(""); }}>🐱 Gatitos <span>{TAG_CATS.length}</span></button>
             <button type="button" role="tab" aria-selected={!query && tab === "generic"} className={!query && tab === "generic" ? "is-on" : ""} onClick={() => { setTab("generic"); setQuery(""); setPendingGeneric(null); }}>◉ Genéricos <span>{TAG_GENERIC.length}</span></button>
-            {!!TAG_CUSTOM.length && <button type="button" role="tab" aria-selected={!query && tab === "custom"} className={`is-custom${!query && tab === "custom" ? " is-on" : ""}`} onClick={() => { setTab("custom"); setQuery(""); }}>✨ Personalizados <span>{TAG_CUSTOM.length}</span></button>}
+            {!!TAG_CUSTOM.length && <button type="button" role="tab" aria-selected={!query && tab === "custom"} className={`is-custom${!query && tab === "custom" ? " is-on" : ""}`} onClick={() => { setTab("custom"); setQuery(""); setPendingFamily(null); setPendingGeneric(null); }}>✨ Personalizados <span>{TAG_CUSTOM.length}</span></button>}
           </div>
+          {tab === "custom" && !query && (onUpload
+            ? <button type="button" className="ps-upload-action" onClick={() => { close(); onUpload(); }}>Subir mascota personalizada (.SVG)</button>
+            : <small>Seleccioná una sola chapita para subir un dibujo propio.</small>)}
           <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar animal o estilo…" aria-label="Buscar animal o estilo" />
         </div>
         <div className="ps-animal-grid">
