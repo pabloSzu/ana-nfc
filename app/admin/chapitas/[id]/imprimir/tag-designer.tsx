@@ -1,19 +1,75 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { LuCopy, LuMove, LuRotateCcw, LuX } from "react-icons/lu";
-import { center, cropBox, defaultFront, type Frame } from "./custom-art";
+import { PawShape } from "./custom-drawing";
+import { center, cropBox, defaultFront, defaultPaws, frontForArt, pawMode, type CustomArt, type PawPair, type Frame, type FrontEdit } from "./custom-art";
 import { ArtEditor } from "./art-editor";
 import CharacterPicker from "./character-picker";
 import { drawingBounds, isGenericCharacterId, TAG_COLORS, TagFront, type TagCharacterId, type TagPrint } from "./tag-face";
 
 type Props = {
-  initial: TagPrint; number: string; diameter: number; hole: boolean;
+  legacy: boolean; initial: TagPrint; number: string; diameter: number; hole: boolean;
   auto: TagCharacterId; autoColor: string;
   cancel: () => void; save: (print: TagPrint) => void;
   duplicate?: (print: TagPrint) => Promise<void>;
 };
 const limit = (n: number, min: number, max: number) => Math.min(max, Math.max(min, Math.round(n)));
 
-export default function TagDesigner({ initial, number, diameter, hole, auto, autoColor, cancel, save, duplicate }: Props) {
+export function DrawingLayer({ front = defaultFront, art, onChange }: { front?: FrontEdit; art?: CustomArt; onChange: (value: FrontEdit, sliding?: boolean) => void }) {
+  const pair = front.pawPair ?? defaultPaws;
+  const mode = pawMode(front, art);
+  const original = !art || !!art.paws;
+  function change(patch: Partial<PawPair>, sliding = false) {
+    onChange({ ...front, hidePaws: false, pawPair: { ...pair, enabled: true, followFace: true, ...patch } }, sliding);
+  }
+  function toggle(show: boolean) {
+    if (show === (mode !== "none")) return;
+    if (!show) onChange({ ...front, hidePaws: true });
+    else if (original || pair.enabled) onChange({ ...front, hidePaws: false });
+    else change({});
+  }
+  return <div className="td-paws">
+    <div className="td-paw-choice" role="group" aria-label="Patitas">
+      <strong>Patitas</strong>
+      <div>{[true, false].map(show => <button key={String(show)} type="button" aria-pressed={show === (mode !== "none")} onClick={() => toggle(show)}>{show ? "Sí" : "No"}</button>)}</div>
+    </div>
+    {mode !== "none" && <details key="options" className="td-paw-options">
+      <summary>Personalizar patitas</summary>
+      <div className="td-coats" role="group" aria-label="Pelaje de las patitas">
+        {original && <button type="button" aria-pressed={mode === "original"} onClick={() => change({ enabled: false })}>Original</button>}
+        {(["short", "long"] as const).map((coat, index) => <button key={coat} type="button" aria-pressed={mode === "pair" && !pair.svg && pair.coat === coat}
+          onClick={() => change({ coat, svg: undefined })}>
+          <svg aria-hidden="true" viewBox="-7 -10 14 11"><PawShape pair={{ ...pair, coat, svg: undefined }} /></svg>
+          {["Corto", "Largo"][index]}
+        </button>)}
+      </div>
+      {mode === "pair" && <>
+        {!pair.svg && <div className="td-palette" role="group" aria-label="Color de las patitas">
+          {["#fff6e7", "#f2d19f", "#d57d37", "#874a2c", "#9a989a", "#393538"].map((color, index) => <button key={color} type="button" aria-label={["Crema", "Beige", "Canela", "Marrón", "Gris", "Negro"][index]} aria-pressed={pair.color === color} onClick={() => change({ color })} style={{ background: color }} />)}
+          <input type="color" value={pair.color} aria-label="Otro color de patitas" onChange={e => change({ color: e.target.value }, true)} />
+        </div>}
+        {(["size", "spacing", "height"] as const).map((key, index) => <label key={key} className="td-range">
+          {["Tamaño", "Separación", "Altura"][index]}
+          <input type="range" min={[45, 16, -10][index]} max={[135, 40, 20][index]} value={pair[key]} onChange={e => change({ [key]: Number(e.target.value) }, true)} />
+          <span>{pair[key]}{key === "size" ? "%" : ""}</span>
+        </label>)}
+      </>}
+    </details>}
+    {mode !== "pair" && <details key="layers">
+      <summary>Posición del dibujo</summary>
+      <div className="td-layer" role="group" aria-label="Posición del dibujo respecto de la placa">
+        <div>
+          {[true, false].map(behind => <button key={String(behind)} type="button" aria-pressed={!!front.behindPlate === behind}
+            onClick={() => onChange({ ...front, behindPlate: behind })}>
+            <span aria-hidden="true" className={behind ? "is-behind" : ""} />
+            {behind ? "Detrás de la placa" : "Sobre la placa"}
+          </button>)}
+        </div>
+      </div>
+    </details>}
+  </div>;
+}
+
+export default function TagDesigner({ legacy, initial, number, diameter, hole, auto, autoColor, cancel, save, duplicate }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [draft, setDraft] = useState(initial);
   const [busy, setBusy] = useState(false);
@@ -27,7 +83,7 @@ export default function TagDesigner({ initial, number, diameter, hole, auto, aut
   }, []);
   const front = draft.front ?? defaultFront;
   const named = !!draft.name?.trim();
-  const bounds = drawingBounds(front.style, named, !!draft.art);
+  const bounds = drawingBounds(front.style, named, !!draft.art, legacy);
   const scale = diameter < 30 ? .94 : 1;
   const slot = named ? "named" : "stock";
   const frame = (draft.art ?? front)[slot];
@@ -74,7 +130,7 @@ export default function TagDesigner({ initial, number, diameter, hole, auto, aut
     <div className="td-body">
       <div className="td-stage">
         <div className="td-canvas" onPointerDown={start} onPointerMove={move} onLostPointerCapture={e => { if (drag.current?.id === e.pointerId) drag.current = null; }}>
-          <TagFront id="designer" diameter={diameter} name={draft.name} character={character} color={color} custom={draft.art} front={front} design="brand" hole={hole} />
+          <TagFront legacy={legacy} id="designer" diameter={diameter} name={draft.name} character={character} color={color} custom={draft.art} front={front} design="brand" hole={hole} />
           <span className={frame.circle ? "td-bounds is-circle" : "td-bounds"} aria-hidden="true" style={{
             width: crop.width * scale + "%",
             top: ((bounds.y + crop.y) * scale + (diameter < 30 ? 3 : 0)) + "%",
@@ -92,6 +148,7 @@ export default function TagDesigner({ initial, number, diameter, hole, auto, aut
         <div className="td-styles">{(["brand","classic","minimal"] as const).map((style, i) => <button type="button" key={style} aria-pressed={front.style === style} onClick={() => patch({ front: { ...front, style } })}>{["BioNFC","Clásico","Simple"][i]}</button>)}</div>
         <label className="td-name">Nombre<input maxLength={14} placeholder="Sin nombre" value={draft.name ?? ""} onChange={e => patch({ name: e.target.value, ...(e.target.value.trim() && !draft.art && isGenericCharacterId(draft.character ?? "") ? { character: undefined } : {}) })} /></label>
         {named && slider("Letras", front.lettering, 70, 115, lettering => patch({ front: { ...front, lettering } }))}
+        {named && <DrawingLayer art={draft.art} front={front} onChange={value => patch({ front: value })} />}
         <div className="td-colors">{TAG_COLORS.filter(c => c.id !== "mix").map(c => <button key={c.id} type="button" aria-label={c.label} title={c.label} aria-pressed={color === c.id} style={{ background: c.value }} onClick={() => patch({ color: c.id })} />)}
           <input type="color" aria-label="Color personalizado" value={color.startsWith("#") ? color : "#5365cb"} onChange={e => patch({ color: e.target.value })} />
           <button type="button" className="td-auto" onClick={() => patch({ color: undefined })}>Auto</button>
@@ -107,8 +164,8 @@ export default function TagDesigner({ initial, number, diameter, hole, auto, aut
         {slider("Giro", frame.angle ?? 0, -180, 180, angle => adjust({ ...frame, angle }), "°")}
         {slider("Horizontal", frame.x, -30, 30, x => adjust({ ...frame, x }))}
         {slider("Vertical", frame.y, -30, 30, y => adjust({ ...frame, y }))}
-        {!draft.art && <CharacterPicker auto={auto} value={draft.character ?? ""} name={draft.name ?? ""} color={color} onChange={id => patch({ character: id || undefined })} onChooseGeneric={id => patch({ character: id, name: "" })} onUpload={() => dialog.current?.querySelector<HTMLInputElement>(".ps-art-upload input")?.click()} />}
-        <ArtEditor compact art={draft.art} named={named} onChange={art => patch({ art })} />
+        {!draft.art && <CharacterPicker auto={auto} value={draft.character ?? ""} name={draft.name ?? ""} color={color} onChange={id => patch({ character: id || undefined })} onChooseGeneric={id => patch({ character: id, name: "" })} onUpload={() => dialog.current?.querySelector<HTMLInputElement>(".ps-art .ps-art-upload input")?.click()} />}
+        <ArtEditor mode={pawMode(front, draft.art)} compact art={draft.art} named={named} onChange={art => patch({ art, front: frontForArt(draft.front, draft.art, art) })} />
       </fieldset></div>
     </div>
     {error && <p role="alert">{error}</p>}

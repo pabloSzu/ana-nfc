@@ -3,8 +3,8 @@
 // aparece acá: va únicamente en la tarjeta del paquete.
 // Los colores lisos son lo bastante oscuros para que el texto blanco chico se lea impreso
 // (contraste de 4,5:1 o más) y van sin borde. En los arcoíris, las letras llevan borde oscuro (EDGE).
-import { cleanArt, cleanFront, center, type FrontEdit, type CustomArt } from "./custom-art";
-import { CustomDrawing } from "./custom-drawing";
+import { drawingBounds, cleanArt, cleanFront, center, pawMode, type FrontEdit, type CustomArt } from "./custom-art";
+import { CustomDrawing, Paws } from "./custom-drawing";
 import { memo } from "react";
 import type { DesignId } from "./card-designs";
 
@@ -222,18 +222,7 @@ const WAVES = <><path d="M 0,2.3 A 2.2,2.2 0 0 1 0,5.7" /><path d="M 2.2,1.1 A 4
 
 export type TagFrontStyle = "classic" | "brand" | "test1" | "test2" | "test3" | "test4" | "test5";
 
-// El marco de edición y el área impresa comparten las mismas medidas.
-export function drawingBounds(design: TagFrontStyle | "minimal", named: boolean, custom: boolean) {
-  const offset = ["test2", "test3", "test5"].includes(design) ? 3 : 0;
-  const room = design === "brand" || design === "minimal" ? 2 : 0;
-  const extra = design === "minimal" ? 8 : 0;
-  return {
-    width: named ? 60 : 64,
-    height: (named ? 38 : custom ? 51 : 54) + room + extra,
-    y: 22 + offset - extra,
-    plateOffset: room + offset,
-  };
-}
+export { drawingBounds };
 
 function BrandPill({ y = 83.8, small = false }: { y?: number; small?: boolean }) {
   const width = small ? 30 : 42.1;
@@ -252,38 +241,44 @@ function BrandPill({ y = 83.8, small = false }: { y?: number; small?: boolean })
 // memo: en el estudio hay cientos; así solo se redibuja la que cambió (elegir, colores, recuadro).
 // Título en curva del frente "Nuevo": radio de la curva (más grande = más abierta), altura de la
 // línea base en el medio, tamaño y espacio entre letras.
-const TITLE = { r: 35, top: 15, size: 5, spacing: .3 };
+const OLD_TITLE = { r: 35, size: 5 };
+const TITLE = { r: 36.25, size: 4.6 };
 
 // vectorArt: dibujos en vector (solo al imprimir, ver `vector`).
-export const TagFront = memo(function TagFront({ front, custom, id, diameter, color, character, name = "", hole = false, design: fallback = "classic", vectorArt = false }: { id: string; diameter: number; color: string; character: TagCharacterId; name?: string; hole?: boolean; design?: TagFrontStyle; front?: FrontEdit; custom?: CustomArt; vectorArt?: boolean }) {
+export const TagFront = memo(function TagFront({ legacy = false, front, custom, id, diameter, color, character, name = "", hole = false, design: fallback = "classic", vectorArt = false }: { id: string; diameter: number; color: string; character: TagCharacterId; name?: string; hole?: boolean; design?: TagFrontStyle; legacy?: boolean; front?: FrontEdit; custom?: CustomArt; vectorArt?: boolean }) {
   const design = front?.style ?? fallback;
   const animal = TAG_CHARACTERS.find((item) => item.id === character) || TAG_CHARACTERS[0];
   const art = vectorArt ? vector : (src: string) => src;
   const cleanName = tagNameText(name);
   const size = nameSize(cleanName) * (front?.lettering ?? 100) / 100;
   const contentTransform = diameter < 30 ? "translate(3 3) scale(.94)" : undefined;
-  const bounds = drawingBounds(design, !!cleanName, !!custom);
+  const bounds = drawingBounds(design, !!cleanName, !!custom, legacy);
   const slot = cleanName ? "named" : "stock";
   const frame = custom?.[slot] ?? front?.[slot] ?? center;
   const topPath = `tag-front-top-${id}`;
   const bottomPath = `tag-front-bottom-${id}`;
+  const title = legacy ? OLD_TITLE : TITLE;
   const arcPath = `tag-front-arc-${id}`;
   const ink = { fill: "#fff", ...edgeFor(color), paintOrder: "stroke" as const, fontFamily: "Poppins, Arial, sans-serif", fontWeight: 800 };
   // Si aun en el tamaño mínimo no entra (nombres muy anchos), se angosta para que quepa justo.
   const squeeze = nameWidth(cleanName) * size > NAME_MAX_WIDTH;
+  // El nombre siempre queda arriba. Solo cambia el orden entre dibujo y placa.
+  const mode = pawMode(front, custom);
+  const paws = mode === "pair" ? front?.pawPair : undefined;
+  const behind = !!paws || front?.behindPlate;
+  const plate = <rect data-name-plate="" x="19" y={bounds.plateY} width="62" height={legacy ? 16 : 15.5} rx="7.5" fill="#fff" stroke="#171717" strokeWidth="1.1" />;
   return <svg className={tagClass(color)} viewBox="0 0 100 100" width={`${diameter}mm`} height={`${diameter}mm`} overflow="visible" role="img" aria-label={cleanName ? `Frente de la chapita de ${cleanName}` : custom ? "Frente con dibujo propio" : `Frente de chapita con ${animal.label}`}>
     <defs>
       <path id={topPath} d="M 14 38 A 39 39 0 0 1 86 38" />
       <path id={bottomPath} d="M 15 67 A 39 39 0 0 0 85 67" />
-      {/* "Nuevo": el título en curva concéntrica con el borde (radio 35). Así puede ir más grande sin
-          que las puntas salgan del margen, y por arriba deja aire al puntito de perforación (r 42). */}
-      <path id={arcPath} d={`M ${50 - TITLE.r} ${TITLE.top + TITLE.r} A ${TITLE.r} ${TITLE.r} 0 0 1 ${50 + TITLE.r} ${TITLE.top + TITLE.r}`} />
+      {/* El título sigue el borde y deja libre el punto de perforación. */}
+      <path id={arcPath} d={`M ${50 - title.r} 50 A ${title.r} ${title.r} 0 0 1 ${50 + title.r} 50`} />
     </defs>
     <Background id={`tag-front-${id}`} color={color} diameter={diameter} />
     {hole && <HoleMark />}
     <g transform={contentTransform}>
     {design === "classic" && <text x="50" y="18.6" textAnchor="middle" fontSize="4.1" letterSpacing=".2" strokeWidth="1" {...ink}>CHAPITA INTELIGENTE</text>}
-    {design === "brand" && <text fontSize={TITLE.size} letterSpacing={TITLE.spacing} strokeWidth="1" {...ink}><textPath href={`#${arcPath}`} startOffset="50%" textAnchor="middle">CHAPITA INTELIGENTE</textPath></text>}
+    {design === "brand" && <text fontSize={title.size} letterSpacing={.3} strokeWidth="1" {...ink}><textPath href={`#${arcPath}`} startOffset="50%" textAnchor="middle">CHAPITA INTELIGENTE</textPath></text>}
     {design === "test1" && <text fontSize="5.7" letterSpacing=".45" strokeWidth="1" {...ink}><textPath href={`#${topPath}`} startOffset="50%" textAnchor="middle">CHAPITA INTELIGENTE</textPath></text>}
     {design === "test2" && <>
       <text x="50" y="16.8" textAnchor="middle" fill="#fff" fontFamily="Plus Jakarta Sans, Poppins, Arial, sans-serif" fontSize="8.2" fontWeight="800" letterSpacing="-.25">BIONFC</text>
@@ -298,20 +293,17 @@ export const TagFront = memo(function TagFront({ front, custom, id, diameter, co
     {design === "test4" && <text fontSize="7.2" letterSpacing=".35" strokeWidth="1.2" {...ink}><textPath href={`#${topPath}`} startOffset="50%" textAnchor="middle">BIONFC</textPath></text>}
     {design === "test5" && <text x="50" y="18" textAnchor="middle" fill="#fff" fontFamily="Plus Jakarta Sans, Poppins, Arial, sans-serif" fontSize="7.5" fontWeight="800">BIONFC</text>}
     {cleanName ? <>
-      {/* Personaje y nombre forman un solo bloque compacto, con espacio real para explicar el NFC. */}
-      {/* Las patitas apoyan sólo en el borde de arriba de la placa: el nombre queda libre debajo. */}
-      <rect x="19" y={56.5 + bounds.plateOffset} width="62" height="16" rx="7.5" fill="#fff" stroke="#171717" strokeWidth="1.1" />
-      {/* La versión limpia (public/pet-tags/named): sin franjas ni aire alrededor, así todos los
-          animales llenan la misma caja y apoyan las patas en la placa. La caja usa casi todo el
-          ancho de la placa (antes 44×35 y el animal quedaba chiquito al lado de la carita sola). */}
-      <CustomDrawing id={id} art={custom} frame={frame} src={art(`/pet-tags/named/${animal.id}.png`)} named y={bounds.y} height={bounds.height} width={bounds.width} />
-      <text x="50" y={65.6 + bounds.plateOffset + size * .35} textAnchor="middle" fill="#1d1a18" fontFamily="Poppins, Arial, sans-serif" fontSize={size} fontWeight="800" {...(squeeze ? { textLength: NAME_MAX_WIDTH, lengthAdjust: "spacingAndGlyphs" } : {})}>{cleanName}</text>
+      {!behind && plate}
+      <CustomDrawing titleRadius={!legacy && design === "brand" ? title.r : undefined} id={id} art={custom} frame={frame} faceOnly={mode !== "original"} src={art(mode !== "original" ? animal.faceSrc : `/pet-tags/named/${animal.id}.png`)} named bounds={bounds} />
+      {behind && plate}
+      {paws && <Paws pair={paws} offset={frame.x * bounds.width / 100} top={bounds.plateY} />}
+      <text x="50" y={bounds.plateY + (legacy ? 9.1 : 8.8) + size * .35} textAnchor="middle" fill="#1d1a18" fontFamily="Poppins, Arial, sans-serif" fontSize={size} fontWeight="800" {...(squeeze ? { textLength: NAME_MAX_WIDTH, lengthAdjust: "spacingAndGlyphs" } : {})}>{cleanName}</text>
     </> : <>
       {/* Las de stock usan una ilustración creada como cabeza aislada: no es un recorte del personaje con patas. */}
-      <CustomDrawing id={id} art={custom} frame={frame} src={art(animal.faceSrc)} named={false} y={bounds.y} height={bounds.height} width={bounds.width} />
+      <CustomDrawing titleRadius={!legacy && design === "brand" ? title.r : undefined} id={id} art={custom} frame={frame} src={art(animal.faceSrc)} named={false} bounds={bounds} />
     </>}
     {/* Más abajo en "Nuevo": las esquinas de la pastilla quedan dentro del margen de seguridad (medido). */}
-    {(design === "brand" || design === "minimal") && <BrandPill y={86.8} />}
+    {(design === "brand" || design === "minimal") && <g transform={legacy ? undefined : "translate(50 86.1) scale(.76) translate(-50 -83.3)"}><BrandPill y={86.8} /></g>}
     {design === "test1" && <BrandPill />}
     {design === "test2" && <g transform="translate(38 79)"><rect width="24" height="7" rx="3.5" fill="#ffffffdd" /><text x="12" y="5" textAnchor="middle" fill="#3045a4" fontFamily="Poppins, Arial, sans-serif" fontSize="3.7" fontWeight="800" letterSpacing=".35">CON NFC</text></g>}
     {design === "test3" && <BrandPill small />}
@@ -319,7 +311,7 @@ export const TagFront = memo(function TagFront({ front, custom, id, diameter, co
     {design === "test5" && <text x="50" y="85.2" textAnchor="middle" fontSize="4.6" letterSpacing=".65" strokeWidth=".9" {...ink}>INTELIGENTE · NFC</text>}
     {design === "classic" && <>
     {/* Un poco más arriba que antes: "ACERCÁ TU CELU" quedaba fuera del margen de seguridad. */}
-    <g aria-label="BioNFC · Acercá tu celu" fill="#fff" {...EDGE} paintOrder="stroke">
+    <g transform={legacy ? undefined : "translate(50 79.4) scale(.8) translate(-50 -77.8)"} aria-label="BioNFC · Acercá tu celu" fill="#fff" {...EDGE} paintOrder="stroke">
       <text x="45.8" y="80.5" textAnchor="middle" strokeWidth="1.4" fontFamily="Plus Jakarta Sans, Poppins, Arial, sans-serif" fontSize="7.2" fontWeight="800" letterSpacing="-.25">BIONFC</text>
       <g transform="translate(62.2 74.5) scale(.82)" fill="none" strokeLinecap="round">
         <g strokeWidth="2.4">{WAVES}</g>
@@ -328,8 +320,8 @@ export const TagFront = memo(function TagFront({ front, custom, id, diameter, co
     </g>
     {/* "ACERCÁ TU CELU" (el texto más chico y la instrucción) en una pastilla blanca con letra
         oscura: se lee aunque la impresora corra la tinta. */}
-    <rect x="28" y="82.6" width="44" height="6.4" rx="3.2" fill="#fff" />
-    <text x="50" y="87.2" textAnchor="middle" fill="#1d2130" fontFamily="Poppins, Arial, sans-serif" fontSize="4.2" fontWeight="800" letterSpacing=".3">ACERCÁ TU CELU</text>
+    <rect x="28" y={legacy ? 82.6 : 83.5} width="44" height="6.4" rx="3.2" fill="#fff" />
+    <text x="50" y={legacy ? 87.2 : 88.1} textAnchor="middle" fill="#1d2130" fontFamily="Poppins, Arial, sans-serif" fontSize="4.2" fontWeight="800" letterSpacing=".3">ACERCÁ TU CELU</text>
     </>}
     </g>
   </svg>;

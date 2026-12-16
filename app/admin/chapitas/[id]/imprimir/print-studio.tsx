@@ -21,8 +21,8 @@ import { cleanTagPrint, isCat, isGenericCharacterId, TagBack, TagFront, isLightT
 import { addTagsToBatch, changePrintWorkflow, saveTagPrint, saveTagPrints, setTagPrintFailed } from "./actions";
 import { TAG_SETUP_KEYS, type PrintWorkflow, type PrintWorkflowAction } from "./print-workflow";
 import { ArtEditor } from "./art-editor";
-import TagDesigner from "./tag-designer";
-import type { CustomArt, FrontEdit } from "./custom-art";
+import TagDesigner, { DrawingLayer } from "./tag-designer";
+import { frontForArt, pawMode, type CustomArt, type FrontEdit } from "./custom-art";
 import CharacterPicker, { Face } from "./character-picker";
 import { qrImage, vectorQr } from "./qr-vector";
 import { vectorizeBackgrounds } from "./vector-backgrounds";
@@ -142,6 +142,8 @@ export default function PrintStudio({ batchId, batchName, items: sources, host, 
   const [cardOverrides, setCardOverrides] = useState<Set<string>>(() => new Set());
   const [manufacturingSaving, setManufacturingSaving] = useState(false);
   const locked = Boolean(workflow?.setup);
+  // Los lotes ya impresos conservan las medidas con las que se fabricaron.
+  const legacyFront = locked && workflow?.setup?.frontVersion !== 2;
   const pendingIds = useMemo(() => new Set(workflow?.reopenedIds ?? []), [workflow]);
   useEffect(() => { setFailedIds(new Set(sources.filter((item) => item.printFailed).map((item) => item.id))); }, [sources]);
   const items = useMemo(() => allItems.filter((item) => mode === "qr"
@@ -236,8 +238,9 @@ export default function PrintStudio({ batchId, batchName, items: sources, host, 
   const unitPrint = (value: Settings, id: string): TagPrint => cleanTagPrint({ name: value.tagNames[id], character: value.tagCharacters[id], color: value.tagColors[id], front: value.tagEdits[id], art: value.tagArt[id], card: value.tagCards[id] });
   // Evitar que varios dibujos juntos excedan el límite del pedido.
   const saveGroups = async (units: { id: string; print: TagPrint }[]) => {
-    const plain = units.filter(unit => !unit.print.art);
-    const requests = units.filter(unit => unit.print.art).map(unit => saveTagPrint(batchId, unit.id, unit.print));
+    const hasSvg = (unit: { print: TagPrint }) => !!(unit.print.art || unit.print.front?.pawPair?.svg);
+    const plain = units.filter(unit => !hasSvg(unit));
+    const requests = units.filter(hasSvg).map(unit => saveTagPrint(batchId, unit.id, unit.print));
     if (plain.length) requests.push(saveTagPrints(batchId, plain));
     return (await Promise.all(requests)).every(Boolean);
   };
@@ -937,7 +940,7 @@ export default function PrintStudio({ batchId, batchName, items: sources, host, 
   const openArt = () => {
     const panel = panelRef.current;
     panel?.querySelector(".ps-unit-nav")?.scrollIntoView({ block: "start" });
-    panel?.querySelector<HTMLInputElement>(".ps-art-upload input")?.click();
+    panel?.querySelector<HTMLInputElement>(".ps-art .ps-art-upload input")?.click();
   };
   // Al pasar a varias, el panel baja solo hasta "2 · Personalizar unidades" (sin cambiar el orden de los pasos).
   useEffect(() => {
@@ -989,7 +992,7 @@ export default function PrintStudio({ batchId, batchName, items: sources, host, 
   };
   const tagArtwork = (item: PrintItem, side: "front" | "back", suffix: string) => <div className="ps-tag-ring">
     {side === "front"
-      ? <TagFront design={frontStyle} front={settings.tagEdits[item.id]} custom={settings.tagArt[item.id]} id={`${item.id}-${suffix}-front`} diameter={qrSize} color={colorOf(item)} character={characterOf(item)} name={settings.tagNames[item.id] || ""} hole={settings.tagHole} vectorArt={printArt} />
+      ? <TagFront legacy={legacyFront} design={frontStyle} front={settings.tagEdits[item.id]} custom={settings.tagArt[item.id]} id={`${item.id}-${suffix}-front`} diameter={qrSize} color={colorOf(item)} character={characterOf(item)} name={settings.tagNames[item.id] || ""} hole={settings.tagHole} vectorArt={printArt} />
       : <TagBack id={`${item.id}-${suffix}-back`} qr={item.tagQr} diameter={qrSize} color={colorOf(item)} design={tagBackDesign(settings.tagLayout)} hole={settings.tagHole} />}
     {settings.tagCutGuides && <svg className="ps-cut-contour" viewBox="0 0 100 100" width={`${qrSize}mm`} height={`${qrSize}mm`} overflow="visible" aria-hidden="true">
       <g id={`CUT_CONTOUR-${item.id}-${suffix}-${side}`} fill="none" stroke="#ff00ff" strokeWidth=".01mm">
@@ -1096,7 +1099,7 @@ export default function PrintStudio({ batchId, batchName, items: sources, host, 
           return <button key={layout.value} type="button" className={`ps-layout is-${layout.value}${on ? " is-on" : ""}`} aria-pressed={on} onClick={() => update({ tagLayout: layout.value })}>
             {on && <em>✓ Elegido</em>}
             {previewItem && <span className="ps-layout-faces" aria-hidden="true">
-              <TagFront design={frontStyle} front={settings.tagEdits[previewItem.id]} custom={settings.tagArt[previewItem.id]} id={`layout-${layout.value}-${previewItem.id}-front`} diameter={14} color={colorOf(previewItem)} character={characterOf(previewItem)} name={settings.tagNames[previewItem.id] || ""} />
+              <TagFront legacy={legacyFront} design={frontStyle} front={settings.tagEdits[previewItem.id]} custom={settings.tagArt[previewItem.id]} id={`layout-${layout.value}-${previewItem.id}-front`} diameter={14} color={colorOf(previewItem)} character={characterOf(previewItem)} name={settings.tagNames[previewItem.id] || ""} />
               <TagBack id={`layout-${layout.value}-${previewItem.id}-back`} qr={previewItem.tagQr} diameter={14} color={colorOf(previewItem)} design={tagBackDesign(layout.value)} />
             </span>}
             <strong><b>{index + 1}</b>{layout.label}</strong>
@@ -1226,16 +1229,22 @@ export default function PrintStudio({ batchId, batchName, items: sources, host, 
         </div>}
         {previewItem && <div className="ps-unit-editor">
           <label>Nombre <small>Opcional · vacío para stock</small><input value={settings.tagNames[previewItem.id] || ""} maxLength={14} placeholder="Ej: Luna" onChange={(event) => setTagName(previewItem.id, event.target.value)} /></label>
+          {!!settings.tagNames[previewItem.id]?.trim() && <DrawingLayer key={`layer-${previewItem.id}`} art={settings.tagArt[previewItem.id]} front={settings.tagEdits[previewItem.id]} onChange={(front, sliding) => {
+            const id = previewItem.id;
+            update({ tagEdits: { ...settings.tagEdits, [id]: front } }, sliding ? "paws:" + id : undefined);
+            saveUnit(id, printOf(id, { front }), sliding ? 500 : 0);
+          }} />}
           <span className="ps-editor-label">Animal</span>
           {editorNotice?.id === previewItem.id && <p className="ps-editor-notice" role="status">{editorNotice.message}</p>}
           {!settings.tagArt[previewItem.id] && <CharacterPicker onUpload={openArt} value={settings.tagCharacters[previewItem.id] || ""} auto={tagCharacterFor(settings.tagCharacter, previewItem.number - 1)} color={colorOf(previewItem)} name={settings.tagNames[previewItem.id] || ""} onChange={(id) => setTagCharacter(previewItem.id, id)} onChooseGeneric={(id) => setGenericCharacter(previewItem.id, id)} />}
-          <ArtEditor key={previewItem.id} art={settings.tagArt[previewItem.id]} named={!!settings.tagNames[previewItem.id]?.trim()} onChange={(art) => {
+          <ArtEditor mode={pawMode(settings.tagEdits[previewItem.id], settings.tagArt[previewItem.id])} key={`art-${previewItem.id}`} art={settings.tagArt[previewItem.id]} named={!!settings.tagNames[previewItem.id]?.trim()} onChange={(art) => {
             const id = previewItem.id;
             const tagArt = { ...settings.tagArt };
             if (art) tagArt[id] = art; else delete tagArt[id];
             const adjusting = art && art.main === settings.tagArt[id]?.main && art.paws === settings.tagArt[id]?.paws;
-            update({ tagArt }, adjusting ? "art:" + id : undefined);
-            saveUnit(id, printOf(id, { art }), adjusting ? 500 : 0);
+            const front = frontForArt(settings.tagEdits[id], settings.tagArt[id], art);
+            update({ tagArt, ...(front && front !== settings.tagEdits[id] ? { tagEdits: { ...settings.tagEdits, [id]: front } } : {}) }, adjusting ? "art:" + id : undefined);
+            saveUnit(id, printOf(id, { art, front }), adjusting ? 500 : 0);
             setEditorNotice(null);
           }} />
           <span className="ps-editor-label">Color</span>
@@ -1325,7 +1334,7 @@ export default function PrintStudio({ batchId, batchName, items: sources, host, 
       {mode === "qr" && previewItem && <section className="ps-tag-overview" aria-label={`Vista del código ${previewItem.code}`}>
         <div className="ps-tag-overview-head"><div><small>VISTA PREVIA</small><h2>{unit(previewItem.number)} · {previewItem.code}</h2></div><div className="ps-overview-side"><span>{settings.tagNames[previewItem.id]?.trim() || "Sin nombre · stock"}</span><button type="button" className="ps-partner" onClick={showPartner}>Ver su tarjeta <i aria-hidden="true">→</i></button></div></div>
         <div className="ps-tag-overview-pair">
-          <figure><button className="td-preview" type="button" disabled={!canEdit(previewItem.id)} onClick={() => { selectItem(previewItem.id); openDesigner(previewItem.id); }}><TagFront design={frontStyle} front={settings.tagEdits[previewItem.id]} custom={settings.tagArt[previewItem.id]} id={`preview-${previewItem.id}-front`} diameter={60} color={colorOf(previewItem)} character={characterOf(previewItem)} name={settings.tagNames[previewItem.id] || ""} hole={settings.tagHole} /></button><figcaption>{canEdit(previewItem.id) ? "Editar frente · Duplicar" : "Frente"}</figcaption></figure>
+          <figure><button className="td-preview" type="button" disabled={!canEdit(previewItem.id)} onClick={() => { selectItem(previewItem.id); openDesigner(previewItem.id); }}><TagFront legacy={legacyFront} design={frontStyle} front={settings.tagEdits[previewItem.id]} custom={settings.tagArt[previewItem.id]} id={`preview-${previewItem.id}-front`} diameter={60} color={colorOf(previewItem)} character={characterOf(previewItem)} name={settings.tagNames[previewItem.id] || ""} hole={settings.tagHole} /></button><figcaption>{canEdit(previewItem.id) ? "Editar frente · Duplicar" : "Frente"}</figcaption></figure>
           <figure><TagBack id={`preview-${previewItem.id}-back`} qr={previewItem.tagQr} diameter={60} color={colorOf(previewItem)} design={tagBackDesign(settings.tagLayout)} hole={settings.tagHole} /><figcaption>Dorso · {layoutLabel}</figcaption></figure>
         </div>
       </section>}
@@ -1405,7 +1414,7 @@ export default function PrintStudio({ batchId, batchName, items: sources, host, 
         </section>}
       </div>)}
     </main>
-    {editingItem && canEdit(editingItem.id) && <TagDesigner key={editingItem.id} initial={printOf(editingItem.id, {})}
+    {editingItem && canEdit(editingItem.id) && <TagDesigner legacy={legacyFront} key={editingItem.id} initial={printOf(editingItem.id, {})}
       number={unitNumber(editingItem.number)} diameter={qrSize} hole={settings.tagHole}
       auto={tagCharacterFor(settings.tagCharacter, editingItem.number - 1)}
       autoColor={automaticColor(editingItem)}

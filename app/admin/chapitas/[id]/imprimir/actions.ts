@@ -13,7 +13,7 @@ export async function changePrintWorkflow(batchId: string, action: PrintWorkflow
   if (!ID.test(batchId) || !Array.isArray(ids) || ids.length > 1000 || ids.some((id) => !ID.test(id))) return false;
   const supabase = await createClient();
   const snapshot = action === "print_tags" && setup
-    ? Object.fromEntries(TAG_SETUP_KEYS.filter((key) => ["string", "number", "boolean"].includes(typeof setup[key])).map((key) => [key, setup[key]]))
+    ? { frontVersion: 2, ...Object.fromEntries(TAG_SETUP_KEYS.filter((key) => ["string", "number", "boolean"].includes(typeof setup[key])).map((key) => [key, setup[key]])) }
     : null;
   const { data, error } = await supabase.rpc("change_batch_print_workflow", {
     p_batch: batchId,

@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { center, importSvg, SVG_BYTES, type CustomArt } from "./custom-art";
 
-export function ArtEditor({ art, named, compact, onChange }: { compact?: boolean; art?: CustomArt; named: boolean; onChange: (value?: CustomArt) => void }) {
+export function ArtEditor({ art, named, compact, mode, onChange }: { mode: "none" | "pair" | "original"; compact?: boolean; art?: CustomArt; named: boolean; onChange: (value?: CustomArt) => void }) {
   const [error, setError] = useState("");
   const request = useRef(0);
   const latest = useRef({ art, onChange });
@@ -33,11 +33,14 @@ export function ArtEditor({ art, named, compact, onChange }: { compact?: boolean
   </label>;
   return <div className="ps-art">
     {upload(false, art ? "Cambiar SVG principal" : "Subir mascota personalizada (.SVG)")}
-    {!art && <small>Subí la carita en SVG de colores planos (hasta 4 MB y 10.000 elementos). Agregá un nombre para subir también la versión con patitas.</small>}
+    {!art && <small>Subí la carita en SVG de colores planos (hasta 4 MB y 10.000 elementos). Agregá un nombre para elegir si lleva patitas.</small>}
     {art && <>
-      <small>{named ? art.paws ? "Se imprime la versión con patitas." : "El dibujo principal se apoya en la placa. Podés subir otra versión con patitas." : "Se imprime el dibujo principal. Agregá un nombre para ajustar la versión con placa."}</small>
-      {named && upload(true, art.paws ? "Cambiar versión con patitas" : "Subir versión con patitas")}
-      {named && art.paws && <button type="button" onClick={() => onChange({ ...art, paws: undefined, named: center })}>Usar el principal con nombre</button>}
+      {named && mode !== "pair" && <details>
+        <summary>Otra ilustración para la placa</summary>
+        <small>Opcional. Subí el dibujo completo con las patitas incluidas.</small>
+        {upload(true, art.paws ? "Cambiar ilustración completa" : "Subir ilustración completa (.SVG)")}
+        {art.paws && <button type="button" onClick={() => onChange({ ...art, paws: undefined, named: center })}>Quitar ilustración completa</button>}
+      </details>}
       {!compact && (["zoom", "x", "y"] as const).map((key, index) => <label key={key}>{["Tamaño", "Horizontal", "Vertical"][index]}
         <input type="range" min={index ? -30 : 50} max={index ? 30 : 180} value={art[slot][key]} onChange={e => onChange({ ...art, [slot]: { ...art[slot], [key]: Number(e.target.value) } })} />
         <span>{art[slot][key]}%</span>

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { center, cleanArt, cleanFront, cropBox, defaultFront } from "../app/admin/chapitas/[id]/imprimir/custom-art.ts";
+import { center, cleanArt, cleanFront, cropBox, defaultFront, defaultPaws, drawingBounds, frontForArt, pawCenter, pawMode } from "../app/admin/chapitas/[id]/imprimir/custom-art.ts";
 
 const shape = { tag: "path", attrs: { d: "M0 0L10 10Z", fill: "#abc" }, children: [] };
 const main = { box: "0 0 10 10", root: { tag: "g", attrs: {}, children: [shape] } };
@@ -56,5 +56,77 @@ test("el recorte conserva el apoyo en la placa y el zoom es independiente", () =
 test("rechaza marcos fuera de rango", () => {
   for (const bad of [{ cropWidth: 121 }, { cropHeight: 0 }, { circle: "si" }, { cropHeight: NaN }]) {
     assert.equal(cleanFront({ ...defaultFront, stock: { ...center, ...bad } }), undefined);
+  }
+});
+
+test("conserva la posición detrás de la placa sin cambiar el orden de diseños anteriores", () => {
+  const behind = { ...defaultFront, behindPlate: true };
+  assert.deepEqual(cleanFront(JSON.parse(JSON.stringify(behind))), behind);
+  assert.deepEqual(cleanFront(defaultFront), defaultFront);
+  assert.deepEqual(cleanFront({ ...behind, behindPlate: false }), defaultFront);
+  assert.equal(cleanFront({ ...behind, behindPlate: "false" }), undefined);
+});
+
+test("patitas automáticas conservan estilo y SVG propio al desactivarlas y guardar", () => {
+  for (const coat of ["short", "long", "curly"]) {
+    for (const enabled of [true, false]) {
+      const pawPair = { ...defaultPaws, enabled, coat, color: "#51321c", spacing: 32, size: 120, height: -4 };
+      const front = { ...defaultFront, behindPlate: true, pawPair };
+      assert.deepEqual(cleanFront(JSON.parse(JSON.stringify(front))), front);
+      const custom = { ...front, pawPair: { ...pawPair, svg: main } };
+      assert.deepEqual(cleanFront(custom), custom);
+    }
+  }
+});
+
+test("las patitas validan medidas, color y trazados igual que la mascota", () => {
+  const invalidSvg = { ...main, root: { ...main.root, children: [{ ...shape, tag: "image" }] } };
+  for (const patch of [{ enabled: 1 }, { coat: "otro" }, { color: "url(#x)" }, { size: 150 }, { height: -11 }, { spacing: 15 }, { svg: invalidSvg }]) {
+    assert.equal(cleanFront({ ...defaultFront, pawPair: { ...defaultPaws, ...patch } }), undefined);
+  }
+});
+
+test("las patitas siguen la cara y quedan dentro del borde de la placa", () => {
+  assert.equal(pawCenter(defaultPaws, 6), 56);
+  assert.equal(pawCenter(defaultPaws, -6), 44);
+  const wide = { ...defaultPaws, size: 100, spacing: 36 };
+  assert.equal(pawCenter(wide, 18), 53);
+  assert.equal(pawCenter(wide, -18), 47);
+  assert.equal(pawCenter({ ...defaultPaws, followFace: false }, 10), 50);
+  const legacy = { enabled: true, color: "#fff6e7", size: 100, spacing: 26, height: 0, coat: "curly" as const };
+  assert.deepEqual(cleanFront({ ...defaultFront, pawPair: legacy })?.pawPair, legacy);
+  assert.equal(pawCenter(legacy, -12), 50);
+});
+
+test("Patitas Sí y No conservan los ajustes y alternan entre la cara y la ilustración completa", () => {
+  const full = { ...art, paws: main };
+  const pair = { ...defaultFront, pawPair: { ...defaultPaws, enabled: true } };
+  const hidden = cleanFront({ ...pair, hidePaws: true });
+  assert.equal(pawMode(), "original");
+  assert.equal(pawMode(undefined, art), "none");
+  assert.equal(pawMode(undefined, full), "original");
+  assert.equal(pawMode(hidden), "none");
+  assert.equal(pawMode(hidden, full), "none");
+  assert.equal(pawMode({ ...hidden!, hidePaws: false }, full), "pair");
+  assert.equal(pawMode(frontForArt(hidden, art, full), full), "original");
+  assert.equal(cleanFront({ ...pair, hidePaws: "no" }), undefined);
+});
+
+test("BioNFC amplía ambos recortes y conserva la geometría de lotes impresos", () => {
+  const old = drawingBounds("brand", true, true, true);
+  const next = drawingBounds("brand", true, true);
+  assert.deepEqual([old.width, old.height, old.plateY], [60, 40, 58.5]);
+  assert.deepEqual([next.width, next.height, next.plateY], [70, 50, 64.5]);
+  for (const circle of [true, false]) {
+    const frame = { ...center, circle };
+    assert.ok(cropBox(next, frame, true).width > cropBox(old, frame, true).width);
+    for (const style of ["brand", "minimal", "classic"]) {
+      const bounds = drawingBounds(style, true, true);
+      const crop = cropBox(bounds, { ...frame, cropHeight: 110 }, true);
+      assert.ok(bounds.y + crop.y >= bounds.minY);
+      assert.equal(bounds.y + crop.y + crop.height, bounds.plateY + 3.5);
+      const stock = drawingBounds(style, false, true);
+      assert.ok(stock.y + stock.height <= 80);
+    }
   }
 });

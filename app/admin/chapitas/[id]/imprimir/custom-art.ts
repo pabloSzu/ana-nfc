@@ -1,7 +1,7 @@
 export const SVG_BYTES = 4_000_000;
 export const SVG_ELEMENTS = 10_000;
 export type Shape = { tag: string; attrs: Record<string, string>; children: Shape[] };
-type Drawing = { box: string; root: Shape };
+export type Drawing = { box: string; root: Shape };
 export type Frame = { zoom: number; x: number; y: number; angle?: number; circle?: boolean; cropWidth?: number; cropHeight?: number };
 export const center: Frame = { zoom: 100, x: 0, y: 0 };
 export type CustomArt = { main: Drawing; paws?: Drawing; stock: typeof center; named: typeof center };
@@ -79,20 +79,87 @@ export function cleanFrame(f: Frame): Frame {
   };
 }
 
-export type FrontEdit = { style: "brand" | "classic" | "minimal"; lettering: number; stock: Frame; named: Frame };
+export type PawPair = {
+  enabled: boolean;
+  coat: "short" | "long" | "curly";
+  color: string;
+  size: number;
+  spacing: number;
+  height: number;
+  followFace?: boolean;
+  svg?: Drawing;
+};
+export const defaultPaws: PawPair = { enabled: false, coat: "short", color: "#fff6e7", size: 76, spacing: 21, height: 5, followFace: true };
+// Las patitas siguen el centro horizontal del dibujo, sin salir de la placa redondeada.
+export function pawCenter(pair: PawPair, offset: number) {
+  if (!pair.followFace) return 50;
+  const margin = Math.max(0, 27 - pair.spacing / 2 - 6 * pair.size / 100);
+  return 50 + Math.max(-margin, Math.min(margin, offset));
+}
+
+const PAW_LIMIT = 150_000;
+
+function cleanPaws(p: PawPair): PawPair {
+  check(typeof p.enabled === "boolean" && ["short", "long", "curly"].includes(p.coat));
+  check(typeof p.color === "string" && /^#[a-f0-9]{6}$/i.test(p.color));
+  check([p.size, p.spacing, p.height].every(Number.isFinite));
+  check(p.followFace === undefined || typeof p.followFace === "boolean");
+  check(p.size >= 45 && p.size <= 135 && p.spacing >= 16 && p.spacing <= 40 && p.height >= -10 && p.height <= 20);
+  const svg = p.svg && drawing(p.svg);
+  if (svg) check(JSON.stringify(svg).length <= PAW_LIMIT);
+  return { enabled: p.enabled, coat: p.coat, color: p.color, size: p.size, spacing: p.spacing, height: p.height, ...(p.followFace !== undefined ? { followFace: p.followFace } : {}), ...(svg ? { svg } : {}) };
+}
+
+export type FrontEdit = { hidePaws?: boolean; pawPair?: PawPair; behindPlate?: boolean; style: "brand" | "classic" | "minimal"; lettering: number; stock: Frame; named: Frame };
 export const defaultFront: FrontEdit = { style: "brand", lettering: 100, stock: center, named: center };
+// Un dibujo completo del catálogo o un segundo SVG ya incluye las patas.
+export function pawMode(front?: FrontEdit, art?: CustomArt) {
+  if (front?.hidePaws) return "none";
+  if (front?.pawPair?.enabled) return "pair";
+  return !art || art.paws ? "original" : "none";
+}
+
+export function frontForArt(front: FrontEdit | undefined, before?: CustomArt, after?: CustomArt) {
+  if (!front || !after?.paws || after.paws === before?.paws) return front;
+  return { ...front, hidePaws: false, pawPair: front.pawPair && { ...front.pawPair, enabled: false } };
+}
+
 export function cleanFront(input: unknown): FrontEdit | undefined {
   if (!input) return;
   try {
     const f = input as FrontEdit;
     check(["brand", "classic", "minimal"].includes(f.style) && Number.isFinite(f.lettering) && f.lettering >= 70 && f.lettering <= 115);
-    return { style: f.style, lettering: f.lettering, stock: cleanFrame(f.stock), named: cleanFrame(f.named) };
+    check(f.hidePaws === undefined || typeof f.hidePaws === "boolean");
+    check(f.behindPlate === undefined || typeof f.behindPlate === "boolean");
+    return { ...(f.hidePaws ? { hidePaws: true } : {}), ...(f.pawPair ? { pawPair: cleanPaws(f.pawPair) } : {}), ...(f.behindPlate ? { behindPlate: true } : {}), style: f.style, lettering: f.lettering, stock: cleanFrame(f.stock), named: cleanFrame(f.named) };
   } catch { return; }
 }
 
+// Coordenadas de la chapita en un lienzo de 100 × 100. La base del dibujo
+// pisa 3,5 unidades de la placa para que las patitas apoyen sobre el borde.
+export function drawingBounds(design: string, named: boolean, custom: boolean, legacy = false) {
+  if (!legacy && (design === "brand" || design === "minimal" || design === "classic")) {
+    const classic = design === "classic";
+    const y = classic ? 20.5 : design === "minimal" ? 11.5 : named ? 18 : 20.5;
+    const plateY = classic ? 60 : 64.5;
+    const bottom = named ? plateY + 3.5 : classic ? 75 : 80;
+    const minY = classic ? 20 : design === "minimal" ? 10 : 15;
+    return { width: named ? 70 : 76, height: bottom - y, y, minY, plateY, safeEdge: true };
+  }
+  const offset = ["test2", "test3", "test5"].includes(design) ? 3 : 0;
+  const room = design === "brand" || design === "minimal" ? 2 : 0;
+  const extra = design === "minimal" ? 8 : 0;
+  return {
+    width: named ? 60 : 64,
+    height: (named ? 38 : custom ? 51 : 54) + room + extra,
+    y: 22 + offset - extra,
+    plateY: 56.5 + room + offset, minY: extra ? 10 : 20, safeEdge: false,
+  };
+}
+
 // La ventana recorta el dibujo sin cambiar su escala ni el punto de apoyo sobre la placa.
-export function cropBox(bounds: { width: number; height: number; y: number }, frame: Frame, named: boolean) {
-  const top = bounds.y < 20 ? 10 : 20;
+export function cropBox(bounds: { width: number; height: number; y: number; minY?: number }, frame: Frame, named: boolean) {
+  const top = bounds.minY ?? (bounds.y < 20 ? 10 : 20);
   const maxHeight = Math.min(110, Math.floor(100 * (bounds.height + bounds.y - top) / bounds.height));
   const height = bounds.height * Math.min(maxHeight, frame.cropHeight ?? 100) / 100;
   const width = frame.circle ? height : bounds.width * (frame.cropWidth ?? 100) / 100;
