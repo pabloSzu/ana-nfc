@@ -8,16 +8,19 @@ import { CONTACT_WHATSAPP } from "@/lib/terms";
 import { petOffers, petUpgrade, pesos, type PetOffer } from "@/lib/pet-offer";
 import { isCat, isGeneric, TagBack, TagFront } from "@/app/admin/chapitas/[id]/imprimir/tag-face";
 import { vectorQr } from "@/app/admin/chapitas/[id]/imprimir/qr-vector";
-import { choiceUrl, colorLabel, publicColors, publicPets, readChoice, type TagChoice } from "@/app/admin/chapitas/[id]/imprimir/tag-choice";
+import { choiceUrl, colorLabel, lime, publicColors, publicPets, readChoice, type TagChoice } from "@/app/admin/chapitas/[id]/imprimir/tag-choice";
 
 const normalize = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
 const groups = ["Todos", "Perros", "Gatos", "Íconos"];
 
-const featured = ["black", "blue", "violet", "pink", "green", "rainbow"];
+const featured = ["black", "#ffffff", "blue", "violet", "pink", "green", "rainbow", "rainbow-v"];
 const paletteOrder = [...publicColors].sort((a,b) => {
   const rank = (id:string) => featured.includes(id) ? featured.indexOf(id) : featured.length;
   return rank(a.id) - rank(b.id);
 });
+
+const orderColors = ["black", "#ffffff", "blue", "violet", "#ffbace", lime.id, "rainbow", "rainbow-v"]
+  .map(id => [...publicColors, lime].find(c => c.id === id)!);
 
 function colorsForModel(keys: string[], model: string) {
   const prefix = model + "/";
@@ -80,9 +83,11 @@ export default function Personalizer({ demoUrl, sample }: { demoUrl: string; sam
 
   const inStock = (id:string) => !custom && stocked(model,id);
   const availableColors = custom ? [] : inventory.get(model) ?? [];
-  const quickColors = sample && custom ? ["black", "#ffffff", "blue", "violet", "pink"].map(id => publicColors.find(c => c.id === id)!) : ready ? availableColors : [
-    ...paletteOrder.filter(c => featured.includes(c.id) && !inStock(c.id)).slice(0, 5),
-  ];
+  const quickColors = ready ? availableColors : orderColors;
+  const moreColors = [...publicColors, ...availableColors.filter(c => !publicColors.some(p => p.id === c.id))]
+    .filter(c => !quickColors.some(quick => quick.id === c.id));
+  const extraSelected = sample && !ready && !quickColors.some(c => c.id === choice.color);
+  const extraShade = moreColors.find(c => c.id === choice.color)?.value ?? choice.color;
   const swatch = (c:typeof publicColors[number]) => (
     <button key={c.id} type="button"
       style={{ background:c.value }} aria-pressed={choice.color === c.id}
@@ -127,9 +132,6 @@ export default function Personalizer({ demoUrl, sample }: { demoUrl: string; sam
   function chooseDrawing(character:TagChoice["character"], immediate = ready) {
     let color = choice.color;
     if (immediate && !stocked(character,color)) color = inventory.get(character)?.[0]?.id ?? color;
-    if (sample && !immediate && stocked(character,color)) {
-      color = paletteOrder.find(c => !stocked(character,c.id))?.id ?? color;
-    }
     change({character, color});
   }
   function delivery(immediate:boolean) {
@@ -179,7 +181,7 @@ export default function Personalizer({ demoUrl, sample }: { demoUrl: string; sam
     {sample && <span className="pm-resin" aria-hidden="true" />}
   </div>;
   const title = <h1 ref={heading} tabIndex={-1}>{review ? "Revisá tu pedido" : "Diseñá su chapita"}</h1>;
-  const availability = inStock(choice.color) ? "En stock" : "A pedido";
+  const availability = inStock(choice.color) ? (ready ? "En stock" : "También en stock") : "A pedido";
   const compactList = ready && publicPets.filter(p => hasStock(p.id)).length <= 8;
   return <div className="pm-workspace">
     {sample && <div className="pm-intro">
@@ -260,17 +262,17 @@ export default function Personalizer({ demoUrl, sample }: { demoUrl: string; sam
             {!pets.length && <p>Probá con otra raza o <button type="button" onClick={() => {setSearch(""); setFilter("Todos"); setSearchOpen(false); if (ready) delivery(false);}}>ver todos los dibujos</button>.</p>}
           </div>
         </>}
-        <div className="pm-tools"><strong>Color de fondo</strong><span>{color}</span></div>
+        <div className="pm-tools"><strong>Color de fondo</strong><span>{extraSelected && <i className="pm-extra-shade" aria-hidden="true" style={{background:extraShade}} />}{color}</span></div>
         {sample ? <>
-          <div className="pm-shades" data-many={quickColors.length >= 6 || undefined}>
+          <div className="pm-shades" data-order={!ready || undefined} data-many={quickColors.length >= 6 || undefined}>
             <div className="pm-colors" role="group" aria-label="Color de fondo">{quickColors.map(swatch)}</div>
             {!ready && <button type="button" className="pm-custom-color" aria-expanded={palette} aria-controls="pm-palette" onClick={()=>setPalette(!palette)}>
-              <span aria-hidden="true" style={choice.color.startsWith("#") ? {background:choice.color} : undefined}/>Color personalizado
+              <span aria-hidden="true"/>Color personalizado{extraSelected && <FiCheck aria-hidden="true" />}
             </button>}
           </div>
           {!ready && <div id="pm-palette" hidden={!palette}>
             <div className="pm-colors" role="group" aria-label="Más colores">
-              {publicColors.filter(c => !quickColors.includes(c) && !inStock(c.id)).map(swatch)}
+              {moreColors.map(swatch)}
             </div>
             <label className="pm-picker"><input type="color" aria-label="Elegir tono exacto" value={choice.color.startsWith("#") ? choice.color : "#5966dd"} onChange={e=>change({color:e.target.value})}/> Elegí tu propio tono</label>
           </div>}

@@ -10,7 +10,9 @@ export const publicColors = [
     ["#ffbace", "Rosa pastel"], ["#ffe6c6", "Durazno"],
   ].map(([id, label]) => ({ id, label, value: id })),
 ];
+export const lime = { id: "#b9ed50", value: "#b9ed50", label: "Verde lima" };
 export function colorLabel(id: string) {
+  if (id.toLowerCase() === lime.id) return lime.label;
   if (id === "rainbow-v") return "Arcoíris vertical";
   return publicColors.find(c => c.id === id)?.label ?? id.toUpperCase();
 }
