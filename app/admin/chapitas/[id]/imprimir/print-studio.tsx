@@ -17,12 +17,12 @@ import { useRouter } from "next/navigation";
 import { LuPrinter, LuUpload } from "react-icons/lu";
 import { tagCutContourSvg } from "@/lib/pet-tags";
 import { CardBack, CardFront, DESIGN_ANIMAL, DESIGNS, FLAP_WIDTH, DESIGN_GROUPS, autoCardDesign, designClash, designLabel, designSays, isFlapCard, unit, unitNumber, type CardAnimal, type CardLayout, type DesignId } from "./card-designs";
-import { cleanTagPrint, isCat, isGenericCharacterId, TagBack, TagFront, isLightTagColor, TAG_CATS, TAG_CHARACTERS, TAG_COLORS, TAG_CUSTOM, TAG_DOGS, TAG_GENERIC, tagCharacterFor, type TagCharacterChoice, type TagCharacterId, type TagFrontStyle, type TagPrint, type VectorQr } from "./tag-face";
+import { cleanTagPrint, isCat, isGenericCharacterId, TagBack, TagFront, isLightTagColor, TAG_CATS, TAG_CHARACTERS, TAG_COLORS, TAG_CUSTOM, TAG_DOGS, TAG_GENERIC, tagCharacterFor, type TagCharacterChoice, type TagCharacterId, type TagPrint, type VectorQr } from "./tag-face";
 import { addTagsToBatch, changePrintWorkflow, saveTagPrint, saveTagPrints, setTagPrintFailed } from "./actions";
 import { TAG_SETUP_KEYS, type PrintWorkflow, type PrintWorkflowAction } from "./print-workflow";
 import { ArtEditor } from "./art-editor";
 import TagDesigner, { DrawingLayer } from "./tag-designer";
-import { versionForBatch, frontForArt, type CustomArt, type FrontEdit } from "./custom-art";
+import { versionForBatch, frontForArt, type BatchFront, type CustomArt, type FrontEdit } from "./custom-art";
 import CharacterPicker, { Face } from "./character-picker";
 import { qrImage, vectorQr } from "./qr-vector";
 import { vectorizeBackgrounds } from "./vector-backgrounds";
@@ -69,7 +69,7 @@ type Settings = {
   cardMatch: boolean;
   tagHole: boolean;
   tagLayout: "v1" | "v2" | "v3" | "v4";
-  tagFront: TagFrontStyle;
+  tagFront: BatchFront;
   paper: Paper;
 };
 
@@ -79,7 +79,6 @@ const STORAGE_KEY = "bionfc-print-settings";
 // Lo de cada unidad no va al navegador: viene de la base (PrintItem.print).
 const UNIT_KEYS = ["tagNames", "tagCharacters", "tagColors", "tagCards", "tagArt", "tagEdits"];
 const prefsOf = (value: Settings) => Object.fromEntries(Object.entries(value).filter(([key]) => !UNIT_KEYS.includes(key)));
-const savePrefs = (value: Settings) => { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(prefsOf(value))); } catch {} };
 const unitsOf = (entries: { id: string; print: TagPrint }[]) => ({
   tagNames: Object.fromEntries(entries.filter((entry) => entry.print.name).map((entry) => [entry.id, entry.print.name!])),
   tagCharacters: Object.fromEntries(entries.filter((entry) => entry.print.character).map((entry) => [entry.id, entry.print.character!])) as Record<string, TagCharacterId>,
@@ -141,6 +140,15 @@ export default function PrintStudio({ batchId, batchName, items: sources, host, 
   const [cardExcluded, setCardExcluded] = useState<Set<string>>(() => new Set());
   const [cardOverrides, setCardOverrides] = useState<Set<string>>(() => new Set());
   const [manufacturingSaving, setManufacturingSaving] = useState(false);
+  const frontKey = STORAGE_KEY + ":front:" + batchId;
+  function savePrefs(value: Settings) {
+    try {
+      const prefs = prefsOf(value);
+      delete prefs.tagFront;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(prefs));
+      if (!workflow?.setup) localStorage.setItem(frontKey, value.tagFront);
+    } catch {}
+  }
   const locked = Boolean(workflow?.setup);
   // Los lotes ya impresos conservan las medidas con las que se fabricaron.
   const frontVersion = versionForBatch(workflow?.setup);
@@ -200,6 +208,7 @@ export default function PrintStudio({ batchId, batchName, items: sources, host, 
         // Después se respeta lo que la persona elija, incluida "Una por página" para imprenta.
         if (!("cardScale" in stored)) { next.cardScale = 100; next.output = "sheet"; next.paper = "A4"; }
         next.cardScale = clamp(Number(next.cardScale) || 100, 65, 100);
+        next.tagFront = localStorage.getItem(frontKey) === "titled" ? "titled" : "brand";
         if (!LAYOUTS.some((layout) => layout.value === next.tagLayout)) next.tagLayout = DEFAULTS.tagLayout;
         // La versión anterior dejaba el modo espejado demasiado visible. Una sola vez migramos a
         // pares para armado; si después alguien activa doble faz a propósito, la elección se guarda.
@@ -310,7 +319,7 @@ export default function PrintStudio({ batchId, batchName, items: sources, host, 
   const single = mode === "cards" && settings.output === "single";
   const paper: Paper = settings.paper in PAPERS ? settings.paper : "A4";
   const layoutLabel = LAYOUTS.find((layout) => layout.value === settings.tagLayout)?.label || LAYOUTS[0].label;
-  const frontStyle: TagFrontStyle = "brand";
+  const frontStyle: BatchFront = frontVersion >= 5 && settings.tagFront === "titled" ? "titled" : "brand";
   const PAGE = { ...PAPERS[paper], margin: PAGE_MARGIN };
 
   // Cuántas entran por hoja.
@@ -1092,15 +1101,27 @@ export default function PrintStudio({ batchId, batchName, items: sources, host, 
       </> : <>
       {!locked && <>
       <div className="ps-stage-title"><span>1</span><div><strong>Diseño general</strong><small>Definí cómo se imprimen todas las chapitas.</small></div></div>
-      <section className="ps-layouts" aria-label="Diseño de la chapita">
-        <span className="ps-layouts-title">Diseño de la chapita</span>
+      <section className="ps-layouts ps-front-options" aria-label="Frente de todas las chapitas">
+        <span className="ps-layouts-title">Frente</span>
+        <div>{(["brand", "titled"] as const).map(style => {
+          const on = frontStyle === style;
+          return <button key={style} type="button" className={on ? "ps-layout is-on" : "ps-layout"} aria-pressed={on} onClick={() => update({ tagFront: style })}>
+            {on && <em aria-hidden="true">✓ Elegido</em>}
+            {previewItem && <span className="ps-layout-faces" aria-hidden="true">
+              <TagFront frontVersion={frontVersion} design={style} front={settings.tagEdits[previewItem.id]} custom={settings.tagArt[previewItem.id]} id={`front-option-${style}`} diameter={qrSize} color={colorOf(previewItem)} character={characterOf(previewItem)} name={settings.tagNames[previewItem.id] || ""} hole={settings.tagHole} />
+            </span>}
+            <strong>{style === "brand" ? "Solo BioNFC" : "Chapita inteligente + BioNFC"}</strong>
+          </button>;
+        })}</div>
+      </section>
+      <section className="ps-layouts" aria-label="Dorso de todas las chapitas">
+        <span className="ps-layouts-title">Dorso</span>
         <div>{LAYOUTS.map((layout, index) => {
           const on = settings.tagLayout === layout.value;
           return <button key={layout.value} type="button" className={`ps-layout is-${layout.value}${on ? " is-on" : ""}`} aria-pressed={on} onClick={() => update({ tagLayout: layout.value })}>
             {on && <em>✓ Elegido</em>}
             {previewItem && <span className="ps-layout-faces" aria-hidden="true">
-              <TagFront frontVersion={frontVersion} design={frontStyle} front={settings.tagEdits[previewItem.id]} custom={settings.tagArt[previewItem.id]} id={`layout-${layout.value}-${previewItem.id}-front`} diameter={14} color={colorOf(previewItem)} character={characterOf(previewItem)} name={settings.tagNames[previewItem.id] || ""} />
-              <TagBack id={`layout-${layout.value}-${previewItem.id}-back`} qr={previewItem.tagQr} diameter={14} color={colorOf(previewItem)} design={tagBackDesign(layout.value)} />
+              <TagBack id={`layout-${layout.value}-${previewItem.id}-back`} qr={previewItem.tagQr} diameter={qrSize} color={colorOf(previewItem)} design={tagBackDesign(layout.value)} />
             </span>}
             <strong><b>{index + 1}</b>{layout.label}</strong>
             <small>{layout.hint}</small>
@@ -1414,7 +1435,7 @@ export default function PrintStudio({ batchId, batchName, items: sources, host, 
         </section>}
       </div>)}
     </main>
-    {editingItem && canEdit(editingItem.id) && <TagDesigner frontVersion={frontVersion} key={editingItem.id} initial={printOf(editingItem.id, {})}
+    {editingItem && canEdit(editingItem.id) && <TagDesigner frontStyle={frontStyle} frontVersion={frontVersion} key={editingItem.id} initial={printOf(editingItem.id, {})}
       number={unitNumber(editingItem.number)} diameter={qrSize} hole={settings.tagHole}
       auto={tagCharacterFor(settings.tagCharacter, editingItem.number - 1)}
       autoColor={automaticColor(editingItem)}

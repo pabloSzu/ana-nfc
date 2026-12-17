@@ -42,7 +42,7 @@ export default async function BatchesPage() {
       <span className="ch-batch-icon" aria-hidden="true"><IconPaw /></span>
       <div className="ch-batch-name"><strong>{batch.name}</strong><small><span>{batch.reseller || "Venta directa"}</span>{new Date(batch.created_at).toLocaleDateString("es-AR", { day: "numeric", month: "short", year: "numeric" })}</small></div>
       {count.total ? <div className="ch-batch-counts">
-        <span className="is-sale">{forSale} para vender</span>
+        <span className="is-sale">{forSale} sin activar</span>
         <span className="is-active">{count.active} {count.active === 1 ? "activada" : "activadas"}</span>
         <div className="ch-progress" aria-label={`${count.active} de ${count.total} activadas`}><span style={{ width: `${(count.active / count.total) * 100}%` }} /></div>
       </div> : <div className="ch-batch-counts"><span>Sin chapitas</span></div>}
@@ -65,7 +65,7 @@ export default async function BatchesPage() {
       <article className="ch-world is-lots">
         <span className="ch-world-icon"><IconQrCode /></span>
         <div className="ch-world-copy"><strong>Lotes de chapitas</strong><small>Las chapitas físicas que fabricás para vender. Cada lote tiene sus tarjetas, sus chapitas y sus códigos.</small></div>
-        <dl className="ch-world-stats"><div><dt>Para vender</dt><dd>{stock}</dd></div><div><dt>Fabricadas</dt><dd>{totals.total}</dd></div></dl>
+        <dl className="ch-world-stats"><div><dt>Sin activar</dt><dd>{stock}</dd></div><div><dt>Generadas</dt><dd>{totals.total}</dd></div></dl>
         <ModalTrigger label="Nuevo lote" icon={<IconPlus />} title="Nuevo lote de chapitas" description="Se crean vacías y sin publicar, cada una con su código de activación.">
           <form action={createBatch} className="stack">
             <label className="label">Nombre del lote<input name="name" maxLength={60} required placeholder="Ej. Calle · octubre" /></label>

@@ -147,17 +147,36 @@ export function cleanFront(input: unknown): FrontEdit | undefined {
   } catch { return; }
 }
 
-export const FRONT_VERSION = 4;
-export type FrontVersion = 1 | 2 | 3 | typeof FRONT_VERSION;
+export const FRONT_VERSION = 6;
+export type BatchFront = "brand" | "titled";
+export type FrontVersion = 1 | 2 | 3 | 4 | 5 | typeof FRONT_VERSION;
 export function versionForBatch(setup?: Record<string, unknown> | null): FrontVersion {
   if (!setup || setup.frontVersion === FRONT_VERSION) return FRONT_VERSION;
+  if (setup.frontVersion === 5) return 5;
+  if (setup.frontVersion === 4) return 4;
   if (setup.frontVersion === 3) return 3;
   return setup.frontVersion === 2 ? 2 : 1;
+}
+
+// El pelo del caniche ocupa solo el 79% del alto del archivo. Centramos la
+// silueta entre el título y la marca sin alterar los encuadres manuales.
+export function catalogFrame(character: string, design: string, version: FrontVersion): Frame {
+  if (version >= 6 && design === "titled" && ["poodle", "poodle-black", "poodle-apricot"].includes(character)) {
+    return { zoom: 110, x: 0, y: -6, cropHeight: 105 };
+  }
+  return center;
 }
 
 // Coordenadas de la chapita en un lienzo de 100 × 100. La base del dibujo
 // pisa 3,5 unidades de la placa para que las patitas apoyen sobre el borde.
 export function drawingBounds(design: string, named: boolean, custom: boolean, version: FrontVersion = FRONT_VERSION) {
+  // El título curvo requiere espacio para las orejas. Conservamos la base de las
+  // patas y la placa en el mismo lugar que en el frente sin título.
+  if (design === "titled") {
+    const plateY = 66.2;
+    const y = named ? 24.5 : 25;
+    return { width: named ? 70 : 76, height: (named ? plateY + 3.5 : 79) - y, y, minY: 15, plateY, logoShift: 1.7, safeEdge: true };
+  }
   if (version !== 1 && (design === "brand" || design === "minimal" || design === "classic")) {
     const classic = design === "classic";
     const y = classic ? 20.5 : design === "minimal" ? 11.5 : !named ? 20.5 : version >= 4 && !custom ? 16 : 18;

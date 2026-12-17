@@ -111,6 +111,12 @@ export default async function BatchPage({ params, searchParams }: { params: Prom
         <small>Subí una mascota personalizada en SVG y prepará las chapitas y tarjetas del lote.</small>
         <span className="ch-action-go">Abrir el estudio →</span>
       </Link>
+      <Link className="ch-action is-verify" href={`/admin/chapitas/control?lote=${id}`}>
+        <span className="ch-action-icon"><IconPaw /></span>
+        <strong>Control y stock</strong>
+        <small>Escaneá o buscá una chapita para revisar la impresión y gestionar reservas.</small>
+        <span className="ch-action-go">Revisar lote →</span>
+      </Link>
       <Link className="ch-action is-verify" href="/admin/chapitas/verificar">
         <span className="ch-action-icon"><IconShieldCheck /></span>
         <strong>¿Se te mezclaron tarjetas y chapitas?</strong>

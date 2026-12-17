@@ -1,6 +1,6 @@
 export const TAG_SETUP_KEYS = [
   "qrSize", "qrColor", "tagSides", "tagOutput", "tagCharacter",
-  "tagHole", "tagLayout", "tagCutGuides", "paper",
+  "tagHole", "tagLayout", "tagFront", "tagCutGuides", "paper",
 ] as const;
 
 export type PrintWorkflow = {

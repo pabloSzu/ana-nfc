@@ -3,7 +3,7 @@
 // aparece acá: va únicamente en la tarjeta del paquete.
 // Los colores lisos son lo bastante oscuros para que el texto blanco chico se lea impreso
 // (contraste de 4,5:1 o más) y van sin borde. En los arcoíris, las letras llevan borde oscuro (EDGE).
-import { behindPlate, catalogPawOffset, namedCatalogPath, FRONT_VERSION, type FrontVersion, drawingBounds, cleanArt, cleanFront, center, pawMode, type FrontEdit, type CustomArt } from "./custom-art";
+import { behindPlate, catalogFrame, catalogPawOffset, namedCatalogPath, FRONT_VERSION, type BatchFront, type FrontVersion, drawingBounds, cleanArt, cleanFront, center, pawMode, type FrontEdit, type CustomArt } from "./custom-art";
 import { CustomDrawing, Paws } from "./custom-drawing";
 import { memo } from "react";
 import type { DesignId } from "./card-designs";
@@ -17,7 +17,7 @@ export const TAG_COLORS = [
   { id: "pink", label: "Rosa", value: "#c93a62" },
   { id: "orange", label: "Naranja", value: "#c4501a" },
   { id: "green", label: "Verde", value: "#2a7f36" },
-  { id: "black", label: "Negro", value: "#1d2130" },
+  { id: "black", label: "Negro", value: "#000000" },
 ];
 
 export const TAG_CHARACTERS = [
@@ -231,7 +231,7 @@ const EDGE = { stroke: "#151826", strokeOpacity: .72, strokeLinejoin: "round" as
 const edgeFor = (color: string) => color.startsWith("rainbow") ? EDGE : {};
 const WAVES = <><path d="M 0,2.3 A 2.2,2.2 0 0 1 0,5.7" /><path d="M 2.2,1.1 A 4,4 0 0 1 2.2,6.9" /><path d="M 4.4,0 A 5.8,5.8 0 0 1 4.4,8" /></>;
 
-export type TagFrontStyle = "classic" | "brand" | "test1" | "test2" | "test3" | "test4" | "test5";
+export type TagFrontStyle = "classic" | BatchFront | "test1" | "test2" | "test3" | "test4" | "test5";
 
 export { drawingBounds };
 
@@ -256,8 +256,9 @@ const OLD_TITLE = { r: 35, size: 5 };
 const TITLE = { r: 36.25, size: 4.6 };
 
 // vectorArt: dibujos en vector (solo al imprimir, ver `vector`).
-export const TagFront = memo(function TagFront({ frontVersion = FRONT_VERSION, front, custom, id, diameter, color, character, name = "", hole = false, design: fallback = "classic", vectorArt = false }: { id: string; diameter: number; color: string; character: TagCharacterId; name?: string; hole?: boolean; design?: TagFrontStyle; frontVersion?: FrontVersion; front?: FrontEdit; custom?: CustomArt; vectorArt?: boolean }) {
-  const design = front?.style ?? fallback;
+export const TagFront = memo(function TagFront({ examplePortrait, frontVersion = FRONT_VERSION, front, custom, id, diameter, color, character, name = "", hole = false, design: fallback = "brand", vectorArt = false }: { examplePortrait?: "rocco" | "jazmin"; id: string; diameter: number; color: string; character: TagCharacterId; name?: string; hole?: boolean; design?: TagFrontStyle; frontVersion?: FrontVersion; front?: FrontEdit; custom?: CustomArt; vectorArt?: boolean }) {
+  // Hasta la versión 4, el estilo se elegía por unidad.
+  const design = frontVersion < 5 ? front?.style ?? fallback : fallback;
   const animal = TAG_CHARACTERS.find((item) => item.id === character) || TAG_CHARACTERS[0];
   const art = vectorArt ? vector : (src: string) => src;
   const cleanName = tagNameText(name);
@@ -266,10 +267,10 @@ export const TagFront = memo(function TagFront({ frontVersion = FRONT_VERSION, f
   const legacy = frontVersion === 1;
   const bounds = drawingBounds(design, !!cleanName, !!custom, frontVersion);
   const slot = cleanName ? "named" : "stock";
-  const frame = custom?.[slot] ?? front?.[slot] ?? center;
+  const frame = custom?.[slot] ?? front?.[slot] ?? (cleanName ? center : catalogFrame(animal.id, design, frontVersion));
   const topPath = `tag-front-top-${id}`;
   const bottomPath = `tag-front-bottom-${id}`;
-  const showTitle = design === "brand" && frontVersion < 4;
+  const showTitle = design === "titled" || (design === "brand" && frontVersion < 4);
   const title = legacy ? OLD_TITLE : TITLE;
   const arcPath = `tag-front-arc-${id}`;
   const ink = { fill: "#fff", ...edgeFor(color), paintOrder: "stroke" as const, fontFamily: "Poppins, Arial, sans-serif", fontWeight: 800 };
@@ -278,7 +279,7 @@ export const TagFront = memo(function TagFront({ frontVersion = FRONT_VERSION, f
   // El nombre siempre queda arriba. Solo cambia el orden entre dibujo y placa.
   const mode = pawMode(front, custom);
   const paws = mode === "pair" ? front?.pawPair : undefined;
-  const behind = !!custom && behindPlate(mode, front, frontVersion);
+  const behind = examplePortrait === "jazmin" || (!!custom && behindPlate(mode, front, frontVersion));
   // En el catálogo las patas y el mentón vienen juntos. Extendemos la placa
   // hacia arriba sin mover el texto ni reducir el espacio libre para las letras.
   const overlap = !custom && frontVersion >= 3 ? 1.7 : 0;
@@ -311,7 +312,11 @@ export const TagFront = memo(function TagFront({ frontVersion = FRONT_VERSION, f
     {design === "test5" && <text x="50" y="18" textAnchor="middle" fill="#fff" fontFamily="Plus Jakarta Sans, Poppins, Arial, sans-serif" fontSize="7.5" fontWeight="800">BIONFC</text>}
     {cleanName ? <>
       {!behind && plate}
-      <CustomDrawing titleRadius={!legacy && showTitle ? title.r : undefined} id={id} art={custom} frame={frame} faceOnly={mode !== "original"} chest={overlap ? { color: chestColors[animal.id] ?? "#f8efe4", edge: bounds.plateY - overlap } : undefined} imageY={custom ? 0 : catalogPawOffset(animal.id, bounds.height)} src={namedArt} named bounds={bounds} />
+      {examplePortrait ? <image href={`/marketing/pets/ejemplo-${examplePortrait}.webp`}
+        x={examplePortrait === "rocco" ? 20 : 18} y={examplePortrait === "rocco" ? 18.5 : 20}
+        width={examplePortrait === "rocco" ? 60 : 64} height={bounds.plateY + (examplePortrait === "rocco" ? 1.3 - 18.5 : 1 - 20)}
+        preserveAspectRatio={examplePortrait === "rocco" ? "none" : "xMidYMax meet"} /> :
+      <CustomDrawing titleRadius={!legacy && showTitle ? title.r : undefined} id={id} art={custom} frame={frame} faceOnly={mode !== "original"} chest={overlap ? { color: chestColors[animal.id] ?? "#f8efe4", edge: bounds.plateY - overlap } : undefined} imageY={custom ? 0 : catalogPawOffset(animal.id, bounds.height)} src={namedArt} named bounds={bounds} />}
       {behind && plate}
       {paws && <Paws fine={frontVersion >= 3} pair={paws} offset={frame.x * bounds.width / 100} top={bounds.plateY} />}
       <text x="50" y={bounds.plateY + (legacy ? 9.1 : 8.8) + size * .35} textAnchor="middle" fill="#1d1a18" fontFamily="Poppins, Arial, sans-serif" fontSize={size} fontWeight="800" {...(squeeze ? { textLength: NAME_MAX_WIDTH, lengthAdjust: "spacingAndGlyphs" } : {})}>{cleanName}</text>
@@ -320,7 +325,7 @@ export const TagFront = memo(function TagFront({ frontVersion = FRONT_VERSION, f
       <CustomDrawing titleRadius={!legacy && showTitle ? title.r : undefined} id={id} art={custom} frame={frame} src={art(animal.faceSrc)} named={false} bounds={bounds} />
     </>}
     <g transform={bounds.logoShift ? `translate(0 ${bounds.logoShift})` : undefined}>
-    {(design === "brand" || design === "minimal") && <g transform={legacy ? undefined : "translate(50 86.1) scale(.76) translate(-50 -83.3)"}><BrandPill y={86.8} /></g>}
+    {(design === "brand" || design === "titled" || design === "minimal") && <g transform={legacy ? undefined : "translate(50 86.1) scale(.76) translate(-50 -83.3)"}><BrandPill y={86.8} /></g>}
     {design === "test1" && <BrandPill />}
     {design === "test2" && <g transform="translate(38 79)"><rect width="24" height="7" rx="3.5" fill="#ffffffdd" /><text x="12" y="5" textAnchor="middle" fill="#3045a4" fontFamily="Poppins, Arial, sans-serif" fontSize="3.7" fontWeight="800" letterSpacing=".35">CON NFC</text></g>}
     {design === "test3" && <BrandPill small />}

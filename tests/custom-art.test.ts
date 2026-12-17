@@ -138,10 +138,12 @@ test("BioNFC amplía ambos recortes y conserva la geometría de lotes impresos",
   assert.deepEqual([previous.width, previous.height, previous.plateY], [70, 50, 64.5]);
   assert.deepEqual([next.width, next.height, next.plateY], [70, 51.7, 66.2]);
   assert.equal(versionForBatch({ frontVersion: 3 }), 3);
+  assert.equal(versionForBatch({ frontVersion: 4 }), 4);
+  assert.equal(versionForBatch({ frontVersion: 5 }), 5);
   for (const circle of [true, false]) {
     const frame = { ...center, circle };
     assert.ok(cropBox(next, frame, true).width > cropBox(old, frame, true).width);
-    for (const style of ["brand", "minimal", "classic"]) {
+    for (const style of ["brand", "minimal", "classic", "titled"]) {
       const bounds = drawingBounds(style, true, true);
       const crop = cropBox(bounds, { ...frame, cropHeight: 110 }, true);
       assert.ok(bounds.y + crop.y >= bounds.minY);

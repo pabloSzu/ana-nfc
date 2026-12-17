@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { LuCopy, LuMoveDiagonal2, LuRotateCcw, LuX } from "react-icons/lu";
 import { PawShape } from "./custom-drawing";
-import { behindPlate, center, cropBox, defaultFront, defaultPaws, frontForArt, pawMode, type CustomArt, type PawPair, type Frame, type FrontEdit, type FrontVersion } from "./custom-art";
+import { behindPlate, catalogFrame, center, cropBox, defaultFront, defaultPaws, frontForArt, pawMode, type CustomArt, type PawPair, type Frame, type FrontEdit, type BatchFront, type FrontVersion } from "./custom-art";
 import { readChoice } from "./tag-choice";
 import { ArtEditor } from "./art-editor";
 import CharacterPicker from "./character-picker";
 import { drawingBounds, isGenericCharacterId, TAG_COLORS, TagFront, type TagCharacterId, type TagPrint } from "./tag-face";
 
 type Props = {
-  frontVersion: FrontVersion; initial: TagPrint; number: string; diameter: number; hole: boolean;
+  frontStyle: BatchFront; frontVersion: FrontVersion; initial: TagPrint; number: string; diameter: number; hole: boolean;
   auto: TagCharacterId; autoColor: string;
   cancel: () => void; save: (print: TagPrint) => void;
   duplicate?: (print: TagPrint) => Promise<void>;
@@ -69,7 +69,7 @@ export function DrawingLayer({ front = defaultFront, frontVersion, art, onChange
   </div>;
 }
 
-export default function TagDesigner({ frontVersion, initial, number, diameter, hole, auto, autoColor, cancel, save, duplicate }: Props) {
+export default function TagDesigner({ frontStyle, frontVersion, initial, number, diameter, hole, auto, autoColor, cancel, save, duplicate }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [draft, setDraft] = useState(initial);
   const [selected, setSelected] = useState(!!initial.art);
@@ -84,15 +84,17 @@ export default function TagDesigner({ frontVersion, initial, number, diameter, h
     el.showModal();
     return () => el.close();
   }, []);
-  const front = draft.front ?? defaultFront;
+
   const controls = !!draft.art || manual;
   const named = !!draft.name?.trim();
-  const bounds = drawingBounds(front.style, named, !!draft.art, frontVersion);
+  const character = draft.character && !(named && isGenericCharacterId(draft.character)) ? draft.character : auto;
+  const initialStock = catalogFrame(character, frontStyle, frontVersion);
+  const front = draft.front ?? { ...defaultFront, stock: initialStock };
+  const bounds = drawingBounds(frontVersion < 5 ? front.style : frontStyle, named, !!draft.art, frontVersion);
   const scale = diameter < 30 ? .94 : 1;
   const slot = named ? "named" : "stock";
   const frame = (draft.art ?? front)[slot];
   const crop = cropBox(bounds, frame, named);
-  const character = draft.character && !(named && isGenericCharacterId(draft.character)) ? draft.character : auto;
   const color = draft.color ?? autoColor;
   function patch(change: TagPrint) { setDraft(previous => ({ ...previous, ...change })); }
   function adjust(change: Frame) {
@@ -139,7 +141,7 @@ export default function TagDesigner({ frontVersion, initial, number, diameter, h
     <div className="td-body">
       <div className="td-stage">
         <div className="td-canvas" onPointerDown={start} onPointerMove={move} onLostPointerCapture={e => { if (drag.current?.id === e.pointerId) drag.current = null; }}>
-          <TagFront frontVersion={frontVersion} id="designer" diameter={diameter} name={draft.name} character={character} color={color} custom={draft.art} front={front} design="brand" hole={hole} />
+          <TagFront frontVersion={frontVersion} id="designer" diameter={diameter} name={draft.name} character={character} color={color} custom={draft.art} front={front} design={frontStyle} hole={hole} />
           {controls && <span data-selected={selected} className={frame.circle ? "td-bounds is-circle" : "td-bounds"} aria-hidden="true" style={{
             width: crop.width * scale + "%",
             top: ((bounds.y + crop.y) * scale + (diameter < 30 ? 3 : 0)) + "%",
@@ -169,12 +171,11 @@ export default function TagDesigner({ frontVersion, initial, number, diameter, h
             if (!choice) { setError("Revisá el enlace del diseño. Comprobá el modelo, el nombre y el color."); return; }
             if (choice.photo && !draft.art) { setError("Este pedido lleva una ilustración propia. Subí primero el SVG de la mascota y volvé a aplicar el enlace."); return; }
             patch(choice.photo ? { name: choice.name, color: choice.color } : {
-              name: choice.name, character: choice.character, color: choice.color, front: defaultFront, art: undefined,
+              name: choice.name, character: choice.character, color: choice.color, front: undefined, art: undefined,
             });
             setSelected(false); setManual(false); setLink(""); setError("");
           }}>Ver en esta chapita</button>
         </details>}
-        <div className="td-styles">{(["brand","classic","minimal"] as const).map((style, i) => <button type="button" key={style} aria-pressed={front.style === style} onClick={() => patch({ front: { ...front, style } })}>{["BioNFC","Clásico","Simple"][i]}</button>)}</div>
         <label className="td-name">Nombre<input maxLength={14} placeholder="Sin nombre" value={draft.name ?? ""} onChange={e => patch({ name: e.target.value, ...(e.target.value.trim() && !draft.art && isGenericCharacterId(draft.character ?? "") ? { character: undefined } : {}) })} /></label>
         {named && slider("Letras", front.lettering, 70, 115, lettering => patch({ front: { ...front, lettering } }))}
         {named && <DrawingLayer frontVersion={frontVersion} art={draft.art} front={front} onChange={value => patch({ front: value })} />}
@@ -183,7 +184,7 @@ export default function TagDesigner({ frontVersion, initial, number, diameter, h
           <button type="button" className="td-auto" onClick={() => patch({ color: undefined })}>Auto</button>
         </div>
         {!draft.art && <button type="button" className="td-paw-reset" aria-expanded={manual} onClick={() => { setManual(!manual); setSelected(!manual); }}>{manual ? "Ocultar ajustes de imagen" : "Ajustar imagen"}</button>}
-        {controls && <><div className="td-heading"><strong>Recorte de la imagen</strong><button type="button" onClick={() => adjust(center)}><LuRotateCcw /> Restablecer</button></div>
+        {controls && <><div className="td-heading"><strong>Recorte de la imagen</strong><button type="button" onClick={() => adjust(named || draft.art ? center : initialStock)}><LuRotateCcw /> Restablecer</button></div>
         <div className="td-shapes" role="group" aria-label="Forma del recorte">
           <button type="button" aria-pressed={!frame.circle} onClick={() => adjust({ ...frame, circle: false })}>Rectangular</button>
           <button type="button" aria-pressed={!!frame.circle} onClick={() => adjust({ ...frame, circle: true })}>Circular</button>
