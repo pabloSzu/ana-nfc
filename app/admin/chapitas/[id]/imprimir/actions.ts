@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { newPet, petLook } from "@/lib/pet";
 import { BATCH_MAX, newActivationCode, newTagSlug } from "@/lib/pet-tags";
+import { FRONT_VERSION } from "./custom-art";
 import { cleanTagPrint, type TagPrint } from "./tag-face";
 import { TAG_SETUP_KEYS, type PrintWorkflowAction } from "./print-workflow";
 
@@ -13,7 +14,7 @@ export async function changePrintWorkflow(batchId: string, action: PrintWorkflow
   if (!ID.test(batchId) || !Array.isArray(ids) || ids.length > 1000 || ids.some((id) => !ID.test(id))) return false;
   const supabase = await createClient();
   const snapshot = action === "print_tags" && setup
-    ? { frontVersion: 2, ...Object.fromEntries(TAG_SETUP_KEYS.filter((key) => ["string", "number", "boolean"].includes(typeof setup[key])).map((key) => [key, setup[key]])) }
+    ? { frontVersion: FRONT_VERSION, ...Object.fromEntries(TAG_SETUP_KEYS.filter((key) => ["string", "number", "boolean"].includes(typeof setup[key])).map((key) => [key, setup[key]])) }
     : null;
   const { data, error } = await supabase.rpc("change_batch_print_workflow", {
     p_batch: batchId,

@@ -3,6 +3,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { FaWhatsapp } from "react-icons/fa6";
 import { FiAlertTriangle, FiArrowRight, FiEdit3, FiHeart, FiMapPin, FiMessageCircle, FiPrinter, FiRadio, FiShare2, FiShield } from "react-icons/fi";
+import { TagFront } from "@/app/admin/chapitas/[id]/imprimir/tag-face";
+import { petOffers, pesos, petUpgrade } from "@/lib/pet-offer";
 import Logo from "@/app/_home/logo";
 import { body, display } from "@/app/_home/fonts";
 import PetProductVisual, { PET_TAGS } from "@/components/pet-product-visual";
@@ -28,12 +30,13 @@ const TAG_ROWS = [
 ];
 
 const FAQS = [
+  ["¿Cómo pido una chapita personalizada?", "Elegí Personalizada, escribí su nombre y elegí el fondo. Al hacer el pedido, mandanos una foto de frente por WhatsApp. Con esa foto preparamos su retrato para la chapita."],
   ["¿Necesita una aplicación?", "No. Se escanea el QR con la cámara del celular. En los celulares con NFC, también alcanza con acercarlo a la chapita."],
   ["¿Qué datos quedan públicos?", "Solo los que vos cargues en la ficha. Podés mostrar únicamente el nombre y tu WhatsApp, o sumar datos de salud y de carácter que ayuden a cuidarla."],
   ["¿Puedo cambiar los datos después?", "Sí, cuando quieras y desde tu celular, en Mis chapitas. La chapita sigue siendo la misma: no hay que reemplazarla."],
   ["¿Qué pasa si se pierde?", "Desde Mis chapitas activás el aviso de perdida con un toque: su ficha muestra un cartel rojo con la zona, la compartís en tus redes y podés imprimir un cartel con su foto."],
   ["¿La ubicación se comparte sola?", "No. Quien la encuentra decide si te manda dónde está, con el botón de la ficha."],
-  ["¿Cuánto tarda en llegar?", "Te contamos el plazo y el precio por WhatsApp antes de confirmar. Cuando llega, la activás en dos minutos con el código de su tarjeta."],
+  ["¿Cuánto tarda en llegar?", "Coordinamos el plazo, el envío y el pago por WhatsApp antes de confirmar. Cuando llega, la activás en dos minutos con el código de su tarjeta."],
 ];
 
 export default function MascotasPage() {
@@ -53,14 +56,15 @@ export default function MascotasPage() {
         <div className="ps-hero-copy">
           <span className="bx-pill">🐾 CHAPITAS INTELIGENTES BIONFC</span>
           <h1 className="bx-h1">Si se pierde,<br /><span className="bx-grad">te avisan al toque.</span></h1>
-          <p className="ps-lead">Una chapita con su nombre, NFC y QR. Quien la encuentra acerca el celular, ve su ficha y te escribe por WhatsApp. Sin apps, sin vueltas.</p>
+          <p className="ps-lead">Una chapita con NFC y QR. Quien la encuentra acerca el celular, ve su ficha y te escribe por WhatsApp. Sin apps, sin vueltas.</p>
+          <p className="ps-offer-line">Desde <strong>{pesos(petOffers.catalog.price)}</strong> · Con retrato y nombre <strong>{pesos(petOffers.custom.price)}</strong></p>
           <div className="ps-actions">
-            <a className="bx-btn bx-btn-hero" href={WA} target="_blank" rel="noreferrer"><FaWhatsapp aria-hidden="true" />Quiero una para mi mascota</a>
-            <a className="bx-btn bx-btn-outline" href="#como-funciona">Ver cómo funciona</a>
+            <Link className="bx-btn bx-btn-hero" href="/mascotas/personalizar">Diseñá su chapita <FiArrowRight aria-hidden="true" /></Link>
+            <a className="bx-btn bx-btn-outline" href={WA} target="_blank" rel="noreferrer"><FaWhatsapp aria-hidden="true" />Consultar</a>
           </div>
           <ul className="ps-assure"><li><FiRadio aria-hidden="true" />NFC + QR</li><li><FiEdit3 aria-hidden="true" />Ficha editable</li><li><FiShield aria-hidden="true" />Vos elegís qué mostrar</li></ul>
         </div>
-        <PetProductVisual priority />
+        <PetProductVisual priority medal={<TagFront id="sale-luna" character="golden" name="Luna" diameter={30} color="violet" design="brand" />} />
       </div>
     </header>
 
@@ -120,7 +124,21 @@ export default function MascotasPage() {
       <div className="bx-section ps-designs-head">
         <p className="bx-section-kicker">MÁS DE 40 ANIMALITOS · EL COLOR QUE QUIERAS</p>
         <h2 id="ps-designs-title" className="bx-h2">Hay una<br /><span className="bx-grad">con su cara.</span></h2>
-        <p>Elegí su raza, el color que mejor le queda y su nombre bien grande. Adelante va ella; atrás, el QR.</p>
+        <p>Elegí un dibujo del catálogo o mandanos su foto para que dibujemos a tu mascota. Ambas chapitas incluyen NFC, QR y ficha digital.</p>
+        <div className="ps-offers">
+          <Link href="/mascotas/personalizar">
+            <TagFront id="sale-catalog" character="orange-tabby-cat" diameter={30} color="rainbow" design="brand" />
+            <strong>De catálogo · {pesos(petOffers.catalog.price)}</strong>
+            <span>Elegí dibujo y color, sin nombre.</span>
+            <b>Explorar diseños <FiArrowRight /></b>
+          </Link>
+          <Link href="/mascotas/personalizar?tipo=personalizada">
+            <TagFront id="sale-photo" character="orange-tabby-cat" name="Milo" diameter={30} color="rainbow" design="brand" />
+            <strong>Personalizada · {pesos(petOffers.custom.price)}</strong>
+            <span>Por {petUpgrade} más, su retrato y su nombre.</span>
+            <b>Personalizar con su foto <FiArrowRight /></b>
+          </Link>
+        </div>
       </div>
       <div className="ps-marquee">
         {[TAG_ROWS[0], TAG_ROWS[1]].map((row, index) => <div key={index} className={`ps-marquee-row${index ? " is-reverse" : ""}`}>
@@ -136,7 +154,7 @@ export default function MascotasPage() {
           <li><span className="ps-option-icon" aria-hidden="true">✏️</span><span><b>Con su nombre o sin nombre</b>Su nombre en grande, o solo su carita.</span></li>
           <li><span className="ps-option-icon" aria-hidden="true">📱</span><span><b>Atrás, el QR</b>Para los celulares sin NFC: con la cámara alcanza.</span></li>
         </ul>
-        <p className="ps-note">Diseños reales, tal como salen de la impresión. Consultanos por medidas y terminaciones.</p>
+        <p className="ps-note">Ejemplos de diseños. Consultanos por medidas y terminaciones.</p>
       </div>
     </section>
 

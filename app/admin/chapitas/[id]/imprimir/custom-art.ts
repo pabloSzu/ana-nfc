@@ -114,14 +114,26 @@ export type FrontEdit = { hidePaws?: boolean; pawPair?: PawPair; behindPlate?: b
 export const defaultFront: FrontEdit = { style: "brand", lettering: 100, stock: center, named: center };
 // Un dibujo completo del catálogo o un segundo SVG ya incluye las patas.
 export function pawMode(front?: FrontEdit, art?: CustomArt) {
+  // El catálogo con nombre usa siempre el dibujo completo, incluso si quedó un ajuste de patitas guardado.
+  if (!art) return "original";
   if (front?.hidePaws) return "none";
   if (front?.pawPair?.enabled) return "pair";
-  return !art || art.paws ? "original" : "none";
+  return art.paws ? "original" : "none";
+}
+
+// La placa oculta el corte de una cara sola. Las patas integradas van con el dibujo.
+export function behindPlate(mode: ReturnType<typeof pawMode>, front?: FrontEdit, version: FrontVersion = FRONT_VERSION) {
+  return mode === "pair" || (front?.behindPlate ?? (version >= 3 && mode === "none"));
 }
 
 export function frontForArt(front: FrontEdit | undefined, before?: CustomArt, after?: CustomArt) {
-  if (!front || !after?.paws || after.paws === before?.paws) return front;
-  return { ...front, hidePaws: false, pawPair: front.pawPair && { ...front.pawPair, enabled: false } };
+  if (!front || (before && after && !before.paws && !after.paws)) return front;
+  // Al cambiar entre catálogo y SVG no se heredan capas ni patitas del otro dibujo.
+  const next = { ...front };
+  delete next.hidePaws;
+  delete next.pawPair;
+  delete next.behindPlate;
+  return next;
 }
 
 export function cleanFront(input: unknown): FrontEdit | undefined {
@@ -131,20 +143,31 @@ export function cleanFront(input: unknown): FrontEdit | undefined {
     check(["brand", "classic", "minimal"].includes(f.style) && Number.isFinite(f.lettering) && f.lettering >= 70 && f.lettering <= 115);
     check(f.hidePaws === undefined || typeof f.hidePaws === "boolean");
     check(f.behindPlate === undefined || typeof f.behindPlate === "boolean");
-    return { ...(f.hidePaws ? { hidePaws: true } : {}), ...(f.pawPair ? { pawPair: cleanPaws(f.pawPair) } : {}), ...(f.behindPlate ? { behindPlate: true } : {}), style: f.style, lettering: f.lettering, stock: cleanFrame(f.stock), named: cleanFrame(f.named) };
+    return { ...(f.hidePaws ? { hidePaws: true } : {}), ...(f.pawPair ? { pawPair: cleanPaws(f.pawPair) } : {}), ...(f.behindPlate !== undefined ? { behindPlate: f.behindPlate } : {}), style: f.style, lettering: f.lettering, stock: cleanFrame(f.stock), named: cleanFrame(f.named) };
   } catch { return; }
+}
+
+export const FRONT_VERSION = 4;
+export type FrontVersion = 1 | 2 | 3 | typeof FRONT_VERSION;
+export function versionForBatch(setup?: Record<string, unknown> | null): FrontVersion {
+  if (!setup || setup.frontVersion === FRONT_VERSION) return FRONT_VERSION;
+  if (setup.frontVersion === 3) return 3;
+  return setup.frontVersion === 2 ? 2 : 1;
 }
 
 // Coordenadas de la chapita en un lienzo de 100 × 100. La base del dibujo
 // pisa 3,5 unidades de la placa para que las patitas apoyen sobre el borde.
-export function drawingBounds(design: string, named: boolean, custom: boolean, legacy = false) {
-  if (!legacy && (design === "brand" || design === "minimal" || design === "classic")) {
+export function drawingBounds(design: string, named: boolean, custom: boolean, version: FrontVersion = FRONT_VERSION) {
+  if (version !== 1 && (design === "brand" || design === "minimal" || design === "classic")) {
     const classic = design === "classic";
-    const y = classic ? 20.5 : design === "minimal" ? 11.5 : named ? 18 : 20.5;
-    const plateY = classic ? 60 : 64.5;
-    const bottom = named ? plateY + 3.5 : classic ? 75 : 80;
+    const y = classic ? 20.5 : design === "minimal" ? 11.5 : !named ? 20.5 : version >= 4 && !custom ? 16 : 18;
+    // En el clásico hay que dejar espacio para la segunda línea debajo de la marca.
+    const shift = version === 2 ? 0 : classic ? 0.5 : 1.7;
+    const logoShift = classic ? 2 * shift : shift;
+    const plateY = (classic ? 60 : 64.5) + shift;
+    const bottom = named ? plateY + 3.5 : (classic ? 75 : 80) + shift;
     const minY = classic ? 20 : design === "minimal" ? 10 : 15;
-    return { width: named ? 70 : 76, height: bottom - y, y, minY, plateY, safeEdge: true };
+    return { width: named ? 70 : 76, height: bottom - y, y, minY, plateY, logoShift, safeEdge: true };
   }
   const offset = ["test2", "test3", "test5"].includes(design) ? 3 : 0;
   const room = design === "brand" || design === "minimal" ? 2 : 0;
@@ -153,8 +176,45 @@ export function drawingBounds(design: string, named: boolean, custom: boolean, l
     width: named ? 60 : 64,
     height: (named ? 38 : custom ? 51 : 54) + room + extra,
     y: 22 + offset - extra,
-    plateY: 56.5 + room + offset, minY: extra ? 10 : 20, safeEdge: false,
+    plateY: 56.5 + room + offset, minY: extra ? 10 : 20, logoShift: 0, safeEdge: false,
   };
+}
+
+// Tinta, escala de la silueta y número de trazado (desde 1) en el SVG original.
+// Regenerar las variantes con node scripts/catalog-outlines.mjs.
+export const catalogOutlines: Record<string, [string, number, number?]> = {
+  "white-persian-cat": ["#594844", 0.985],
+  "white-odd-eyed-cat": ["#544947", 0.985],
+  "orange-tabby-cat": ["#733c1d", 0.985],
+  "cream-fold-cat": ["#764728", 0.986],
+  "british-shorthair-cat": ["#38343a", 0.986],
+  "bengal-cat": ["#522c1d", 0.986],
+  "ragdoll-cat": ["#514442", 0.994, 2],
+  "white-longhair-cat": ["#453638", 0.989],
+  "sphynx-cat": ["#643934", 0.989],
+  "longhair-tabby-cat": ["#352b2b", 0.99],
+  "siamese-cat": ["#3b241c", 0.989],
+  "russian-blue-cat": ["#26242a", 0.99],
+  "silver-tabby-cat": ["#332e2b", 0.991],
+  "maltese": ["#382b27", 0.99],
+  "yorkshire-terrier": ["#321e16", 0.992],
+  "corgi": ["#42210e", 0.996, 2]
+};
+
+export function namedCatalogPath(id: string, version: FrontVersion) {
+  const folder = version >= 3 && Object.hasOwn(catalogOutlines, id) ? "named-fine" : "named";
+  return "/pet-tags/" + folder + "/" + id + ".png";
+}
+
+// Margen transparente inferior medido en los archivos named (PNG y SVG).
+// Solo compensamos los márgenes grandes, que despegan las patas de la placa.
+const pawMargins: Record<string, number> = {
+  "pug-fawn": 57 / 673, boxer: 34 / 702, "shih-tzu": 28 / 671,
+  "labrador-chocolate": 23 / 607, "labrador-black": 21 / 607, "labrador-yellow": 20 / 607,
+  "american-staffordshire": 21 / 768, "mixed-short-coat": 11 / 607, "chihuahua-beige": 13 / 768,
+};
+export function catalogPawOffset(character: string, height: number) {
+  return height * (pawMargins[character] ?? 0);
 }
 
 // La ventana recorta el dibujo sin cambiar su escala ni el punto de apoyo sobre la placa.

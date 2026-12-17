@@ -186,3 +186,17 @@
   .ps-ready-links { grid-auto-flow: row; justify-items: stretch; width: 100%; text-align: center; }
   .ps-faq-list details p { padding-right: 0; }
 }
+
+.pet-sale .ps-offer-line { margin:0; color:#35405d; font-size:16px; line-height:1.6; }
+.ps-offer-line strong { white-space:nowrap; }
+.ps-offers { width:min(100%,760px); display:grid; gap:16px; grid-template-columns:1fr 1fr; margin-top:12px; }
+.ps-offers a { display:grid; grid-template-rows:auto auto 1fr auto; gap:8px; padding:22px; border:1px solid #dbe0ef; border-radius:20px; text-align:left; background:#fff; color:#192441; }
+.ps-offers a:last-child { background:#f3f3ff; border-color:#cacbf8; }
+.ps-offers strong { font:800 20px var(--bx-display),sans-serif; }
+.ps-offers span { font-size:15px; }
+.ps-offers b { display:flex; align-items:center; gap:7px; color:#4046bf; margin-top:8px; }
+.ps-offers a:hover { border-color:#5355d9; }
+.pet-sale .pps-tag .ps-tag,.ps-offers .ps-tag { display:block; overflow:hidden; border-radius:50%; }
+.pet-sale .pps-tag .ps-tag { position:relative; z-index:1; width:100%; height:100%; }
+.ps-offers .ps-tag { width:142px; height:auto; justify-self:center; box-shadow:0 5px 0 #c5cadc,0 12px 20px #253b7126; margin:0 0 14px; }
+@media(max-width:720px) { .ps-offers { grid-template-columns:1fr; gap:10px; } .ps-offers a { padding:15px; grid-template-columns:76px 1fr; grid-template-rows:auto auto auto; gap:4px 14px; } .ps-offers .ps-tag { grid-row:1/4; align-self:center; width:76px; margin:0; } .ps-offers strong { font-size:16px; } .ps-offers span,.ps-offers b { font-size:13px; } }

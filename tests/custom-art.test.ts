@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { center, cleanArt, cleanFront, cropBox, defaultFront, defaultPaws, drawingBounds, frontForArt, pawCenter, pawMode } from "../app/admin/chapitas/[id]/imprimir/custom-art.ts";
+import { behindPlate, catalogPawOffset, center, cleanArt, cleanFront, cropBox, defaultFront, defaultPaws, drawingBounds, versionForBatch, frontForArt, pawCenter, pawMode } from "../app/admin/chapitas/[id]/imprimir/custom-art.ts";
 
 const shape = { tag: "path", attrs: { d: "M0 0L10 10Z", fill: "#abc" }, children: [] };
 const main = { box: "0 0 10 10", root: { tag: "g", attrs: {}, children: [shape] } };
@@ -63,7 +63,14 @@ test("conserva la posición detrás de la placa sin cambiar el orden de diseños
   const behind = { ...defaultFront, behindPlate: true };
   assert.deepEqual(cleanFront(JSON.parse(JSON.stringify(behind))), behind);
   assert.deepEqual(cleanFront(defaultFront), defaultFront);
-  assert.deepEqual(cleanFront({ ...behind, behindPlate: false }), defaultFront);
+  const above = cleanFront({ ...behind, behindPlate: false });
+  assert.equal(above?.behindPlate, false);
+  assert.equal(behindPlate("none", above), false);
+  assert.equal(behindPlate("none", defaultFront), true);
+  assert.equal(behindPlate("none", defaultFront, 2), false);
+  assert.equal(behindPlate("original", defaultFront), false);
+  assert.equal(behindPlate("original", behind), true);
+  assert.equal(behindPlate("pair", above), true);
   assert.equal(cleanFront({ ...behind, behindPlate: "false" }), undefined);
 });
 
@@ -98,14 +105,25 @@ test("las patitas siguen la cara y quedan dentro del borde de la placa", () => {
   assert.equal(pawCenter(legacy, -12), 50);
 });
 
-test("Patitas Sí y No conservan los ajustes y alternan entre la cara y la ilustración completa", () => {
+test("El catálogo conserva el dibujo completo aun con ajustes anteriores de patitas", () => {
+  const pair = { ...defaultFront, pawPair: { ...defaultPaws, enabled: true } };
+  assert.equal(pawMode(pair), "original");
+  assert.equal(pawMode({ ...pair, hidePaws: true }), "original");
+  assert.equal(pawMode(pair, art), "pair");
+  assert.equal(pawMode({ ...pair, hidePaws: true }, art), "none");
+  assert.equal(pawMode(frontForArt(pair, undefined, art), art), "none");
+  assert.deepEqual(frontForArt(pair, art, undefined), defaultFront);
+  assert.equal(frontForArt(pair, art, art), pair);
+});
+
+test("Los diseños anteriores conservan su ilustración completa y los ajustes de patitas", () => {
   const full = { ...art, paws: main };
   const pair = { ...defaultFront, pawPair: { ...defaultPaws, enabled: true } };
   const hidden = cleanFront({ ...pair, hidePaws: true });
   assert.equal(pawMode(), "original");
   assert.equal(pawMode(undefined, art), "none");
   assert.equal(pawMode(undefined, full), "original");
-  assert.equal(pawMode(hidden), "none");
+  assert.equal(pawMode(hidden), "original");
   assert.equal(pawMode(hidden, full), "none");
   assert.equal(pawMode({ ...hidden!, hidePaws: false }, full), "pair");
   assert.equal(pawMode(frontForArt(hidden, art, full), full), "original");
@@ -113,10 +131,13 @@ test("Patitas Sí y No conservan los ajustes y alternan entre la cara y la ilust
 });
 
 test("BioNFC amplía ambos recortes y conserva la geometría de lotes impresos", () => {
-  const old = drawingBounds("brand", true, true, true);
-  const next = drawingBounds("brand", true, true);
+  const old = drawingBounds("brand", true, true, versionForBatch({}));
+  const previous = drawingBounds("brand", true, true, versionForBatch({ frontVersion: 2 }));
+  const next = drawingBounds("brand", true, true, versionForBatch(null));
   assert.deepEqual([old.width, old.height, old.plateY], [60, 40, 58.5]);
-  assert.deepEqual([next.width, next.height, next.plateY], [70, 50, 64.5]);
+  assert.deepEqual([previous.width, previous.height, previous.plateY], [70, 50, 64.5]);
+  assert.deepEqual([next.width, next.height, next.plateY], [70, 51.7, 66.2]);
+  assert.equal(versionForBatch({ frontVersion: 3 }), 3);
   for (const circle of [true, false]) {
     const frame = { ...center, circle };
     assert.ok(cropBox(next, frame, true).width > cropBox(old, frame, true).width);
@@ -126,7 +147,18 @@ test("BioNFC amplía ambos recortes y conserva la geometría de lotes impresos",
       assert.ok(bounds.y + crop.y >= bounds.minY);
       assert.equal(bounds.y + crop.y + crop.height, bounds.plateY + 3.5);
       const stock = drawingBounds(style, false, true);
-      assert.ok(stock.y + stock.height <= 80);
+      assert.ok(stock.y + stock.height <= 80 + stock.logoShift);
+      assert.ok(bounds.plateY + 15.5 + 0.55 < (style === "classic" ? 76 : 82) + bounds.logoShift);
+    }
+  }
+});
+
+test("El margen del catálogo se compensa según la altura de la ilustración", () => {
+  for (const version of [1, 2, 3] as const) {
+    const { height } = drawingBounds("brand", true, false, version);
+    assert.equal(catalogPawOffset("golden", height), 0);
+    for (const [id, gap, pixels] of [["pug-fawn", 57, 673], ["boxer", 34, 702], ["labrador-black", 21, 607]] as const) {
+      assert.ok(Math.abs(catalogPawOffset(id, height) - height * gap / pixels) < 0.001);
     }
   }
 });

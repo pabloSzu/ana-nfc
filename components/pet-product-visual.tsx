@@ -1,10 +1,11 @@
+import type { ReactNode } from "react";
 import Image from "next/image";
 import { FaWhatsapp } from "react-icons/fa6";
 
 // La escena de las chapitas para mascotas (home y /mascotas): la chapita y la ficha son imágenes
 // sacadas de las de verdad (TagFront del estudio de impresión y PetRenderer), así lo que se ve acá
 // es lo que llega. Todo está en unidades del contenedor (cqw): escala como una sola imagen.
-export default function PetProductVisual({ priority = false }: { priority?: boolean }) {
+export default function PetProductVisual({ priority = false, medal }: { priority?: boolean; medal?: ReactNode }) {
   return <div className="pps" role="img" aria-label="La chapita de Luna y su ficha abierta en un celular, con el aviso de WhatsApp que recibe su familia">
     <div className="pps-inner" aria-hidden="true">
       <span className="pps-halo" />
@@ -14,7 +15,7 @@ export default function PetProductVisual({ priority = false }: { priority?: bool
       </div>
       <div className="pps-tag">
         <span className="pps-ring" />
-        <Image src="/marketing/pets/tag-luna.webp" alt="" width={560} height={560} sizes="(max-width: 760px) 40vw, 240px" priority={priority} />
+        {medal ?? <Image src="/marketing/pets/tag-luna.webp" alt="" width={560} height={560} sizes="(max-width: 760px) 40vw, 240px" priority={priority} />}
       </div>
       <svg className="pps-waves" viewBox="0 0 40 40" fill="none" strokeLinecap="round"><path d="M10 14a9 9 0 0 1 0 12" /><path d="M16 9a16 16 0 0 1 0 22" /><path d="M22 4a23 23 0 0 1 0 32" /></svg>
       <div className="pps-toast">
