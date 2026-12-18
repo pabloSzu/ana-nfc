@@ -256,7 +256,7 @@ const OLD_TITLE = { r: 35, size: 5 };
 const TITLE = { r: 36.25, size: 4.6 };
 
 // vectorArt: dibujos en vector (solo al imprimir, ver `vector`).
-export const TagFront = memo(function TagFront({ examplePortrait, frontVersion = FRONT_VERSION, front, custom, id, diameter, color, character, name = "", hole = false, design: fallback = "brand", vectorArt = false }: { examplePortrait?: "rocco" | "jazmin"; id: string; diameter: number; color: string; character: TagCharacterId; name?: string; hole?: boolean; design?: TagFrontStyle; frontVersion?: FrontVersion; front?: FrontEdit; custom?: CustomArt; vectorArt?: boolean }) {
+export const TagFront = memo(function TagFront({ examplePortrait, portraitUrl, frontVersion = FRONT_VERSION, front, custom, id, diameter, color, character, name = "", hole = false, design: fallback = "brand", vectorArt = false }: { examplePortrait?: "rocco" | "jazmin"; portraitUrl?: string; id: string; diameter: number; color: string; character: TagCharacterId; name?: string; hole?: boolean; design?: TagFrontStyle; frontVersion?: FrontVersion; front?: FrontEdit; custom?: CustomArt; vectorArt?: boolean }) {
   // Hasta la versión 4, el estilo se elegía por unidad.
   const design = frontVersion < 5 ? front?.style ?? fallback : fallback;
   const animal = TAG_CHARACTERS.find((item) => item.id === character) || TAG_CHARACTERS[0];
@@ -312,7 +312,8 @@ export const TagFront = memo(function TagFront({ examplePortrait, frontVersion =
     {design === "test5" && <text x="50" y="18" textAnchor="middle" fill="#fff" fontFamily="Plus Jakarta Sans, Poppins, Arial, sans-serif" fontSize="7.5" fontWeight="800">BIONFC</text>}
     {cleanName ? <>
       {!behind && plate}
-      {examplePortrait ? <image href={`/marketing/pets/ejemplo-${examplePortrait}.webp`}
+      {portraitUrl ? <image href={portraitUrl} x={18} y={18.5} width={64} height={bounds.plateY + 1.3 - 18.5} preserveAspectRatio="xMidYMax meet" /> :
+      examplePortrait ? <image href={`/marketing/pets/ejemplo-${examplePortrait}.webp`}
         x={examplePortrait === "rocco" ? 20 : 18} y={examplePortrait === "rocco" ? 18.5 : 20}
         width={examplePortrait === "rocco" ? 60 : 64} height={bounds.plateY + (examplePortrait === "rocco" ? 1.3 - 18.5 : 1 - 20)}
         preserveAspectRatio={examplePortrait === "rocco" ? "none" : "xMidYMax meet"} /> :

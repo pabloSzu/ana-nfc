@@ -1,5 +1,5 @@
 export const petOffers = {
-  catalog: { title: "De catálogo", price: 20000 },
+  catalog: { title: "Diseño listo", price: 20000 },
   custom: { title: "Personalizada", price: 25000 },
 } as const;
 

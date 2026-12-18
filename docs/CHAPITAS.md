@@ -191,3 +191,34 @@ Plantilla sugerida para los dos mails:
 - "¿Encontraste a…? Mandá tu ubicación" se muestra siempre (no solo en modo perdido: casi siempre
   la encuentran antes de que la familia prenda el cartel). Ver con compradores reales si se usa.
 - Mover una chapita activada a otro cliente desde el Admin.
+
+## Pedidos desde el personalizador (`/mascotas/personalizar`)
+
+Es la misma interfaz que la demo (`/mascotas/personalizar/demo`, solo en DEV con stock ficticio),
+pero pensada para vender. Por ahora todo se vende **a pedido** ("Lista en 2 días hábiles"):
+`SHOW_STOCK = false` en `app/mascotas/personalizar/page.tsx`. En `true` vuelve el selector
+En stock / A pedido con el stock real de `/api/mascotas/stock`. Las personalizadas y los lotes de
+revendedores nunca cuentan como stock; las activadas salen solas.
+
+En "Revisá tu pedido" la persona:
+
+1. **Sube la foto** (solo personalizadas). `POST /api/mascotas/foto` la vuelve a codificar con
+   sharp (JPG de hasta 1600 px, sin datos del celular ni ubicación) y la guarda en
+   `landing-assets/pedidos/fotos/AAAA-MM/<uuid>.jpg`. Límite: 20 por hora por IP.
+2. **Sin IA en la web (por ahora).** El retrato lo genera Pablo con ChatGPT a partir de la foto
+   del pedido y se lo manda por WhatsApp antes de fabricar ("te mostramos gratis cómo queda").
+   La versión automática quedó guardada sin publicar en `app/api/mascotas/_retrato-ia/` (ver
+   el comentario del archivo y las variables de abajo si algún día se activa).
+3. **Elige cómo la recibe:** envío por Andreani (pide ciudad o CP para cotizar) o retiro en
+   Córdoba. Pago: solo transferencia, los datos se pasan por WhatsApp.
+4. Toca **Pedir por WhatsApp**: el mensaje lleva tipo, dibujo o nombre, color, precio (en stock
+   o a pedido), entrega, link a la foto y link al diseño.
+
+Variables (solo si se activa la versión automática, en `.env.local` y en Vercel):
+
+| Variable | Para qué | Por defecto |
+|---|---|---|
+| `OPENAI_API_KEY` | Activa la vista previa con IA | — (sin ella, apagada) |
+| `OPENAI_IMAGE_MODEL` | Modelo de imagen | `gpt-image-2.6-flare` |
+| `OPENAI_IMAGE_QUALITY` | `low`, `medium` o `high` | `medium` |
+| `OPENAI_IMAGE_DAILY_MAX` | Tope diario de vistas previas (todas las personas) | `60` |

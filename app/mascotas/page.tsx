@@ -128,7 +128,7 @@ export default function MascotasPage() {
         <div className="ps-offers">
           <Link href="/mascotas/personalizar">
             <TagFront id="sale-catalog" character="orange-tabby-cat" diameter={30} color="rainbow" design="brand" />
-            <strong>De catálogo · {pesos(petOffers.catalog.price)}</strong>
+            <strong>Diseño listo · {pesos(petOffers.catalog.price)}</strong>
             <span>Elegí dibujo y color, sin nombre.</span>
             <b>Explorar diseños <FiArrowRight /></b>
           </Link>

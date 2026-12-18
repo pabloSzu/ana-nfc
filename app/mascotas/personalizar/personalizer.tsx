@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
-import { FiMaximize2, FiMinimize2, FiArrowRight, FiCamera, FiCheck, FiCopy, FiEdit2, FiSearch } from "react-icons/fi";
+import { FiMaximize2, FiMinimize2, FiArrowRight, FiCamera, FiCheck, FiEdit2, FiSearch, FiUpload } from "react-icons/fi";
+import { compressImage } from "@/lib/compress-image";
 import { FaWhatsapp } from "react-icons/fa6";
 import { CONTACT_WHATSAPP } from "@/lib/terms";
 import { petOffers, petUpgrade, pesos, type PetOffer } from "@/lib/pet-offer";
@@ -34,26 +35,46 @@ function colorsForModel(keys: string[], model: string) {
   return colors;
 }
 
-export default function Personalizer({ demoUrl, sample }: { demoUrl: string; sample?: string[] }) {
+function StockDots({colors}: {colors: typeof publicColors}) {
+  return <span className="pm-stock-dots" aria-hidden="true" title={colors.map(c => colorLabel(c.id)).join(", ")}>
+    {colors.slice(0,3).map(c => <i key={c.id} style={{background:c.value}} />)}
+    {colors.length > 3 && <span>+{colors.length - 3}</span>}
+  </span>;
+}
+
+// `sample` muestra la versión completa (En stock / A pedido). Con `live` es la tienda real:
+// el stock sale de /api/mascotas/stock y el pedido se manda por WhatsApp. Sin `live` es la demo.
+export default function Personalizer({ demoUrl, sample, live = false, showStock = true }: { demoUrl: string; sample?: string[]; live?: boolean; showStock?: boolean }) {
+  const trial = !!sample && !live;
   const demo = useMemo(() => vectorQr(demoUrl), [demoUrl]);
   const [choice, setChoice] = useState<TagChoice>(() => {
     if (!sample) return { name:"", character:"golden", color:"rainbow" };
     const character = publicPets.find(p => colorsForModel(sample,p.id).length)?.id ?? "golden";
-    const color = colorsForModel(sample,character)[0]?.id ?? "blue";
+    const color = colorsForModel(sample,character)[0]?.id ?? (live ? "rainbow" : "blue");
     return {name:"", character, color};
   });
   const [stock, setStock] = useState<string[] | null>(sample ?? null);
   const [palette, setPalette] = useState(false);
   const [ready, setReady] = useState(!!sample?.length);
   useEffect(() => {
-    if (sample) return;
+    if (trial || !showStock) return;
     const controller = new AbortController();
     fetch("/api/mascotas/stock", { signal: controller.signal, cache:"no-store" })
       .then(r => r.ok ? r.json() : null)
-      .then(keys => { if (Array.isArray(keys)) setStock(keys); })
+      .then((keys: unknown) => {
+        if (!Array.isArray(keys)) return;
+        setStock(keys);
+        // En la tienda real arranca en "En stock" si hay alguna ya hecha y no viene de un link guardado.
+        const personal = new URLSearchParams(window.location.search).get("tipo") === "personalizada";
+        if (!live || !keys.length || window.location.hash || personal) return;
+        const character = publicPets.find(p => colorsForModel(keys, p.id).length)?.id;
+        if (!character) return;
+        setChoice(prev => ({ ...prev, character, color: colorsForModel(keys, character)[0].id }));
+        setReady(true);
+      })
       .catch(() => {});
     return () => controller.abort();
-  }, [sample]);
+  }, [trial, live, showStock]);
   const [offer, setOffer] = useState<PetOffer>("catalog");
   const [exampleCat, setExampleCat] = useState(false);
   const [filter, setFilter] = useState("Todos");
@@ -64,6 +85,13 @@ export default function Personalizer({ demoUrl, sample }: { demoUrl: string; sam
   const [review, setReview] = useState(false);
   const [notice, setNotice] = useState("");
   const [url, setUrl] = useState("");
+  const [receive, setReceive] = useState<"envio" | "retiro">("envio");
+  const [place, setPlace] = useState("");
+  const [placeError, setPlaceError] = useState(false);
+  const placeInput = useRef<HTMLInputElement>(null);
+  const [photo, setPhoto] = useState("");
+  const [photoPreview, setPhotoPreview] = useState("");
+  const [uploading, setUploading] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const grid = useRef<HTMLDivElement>(null);
   const pet = publicPets.find(p => p.id === choice.character)!;
@@ -83,7 +111,8 @@ export default function Personalizer({ demoUrl, sample }: { demoUrl: string; sam
 
   const inStock = (id:string) => !custom && stocked(model,id);
   const availableColors = custom ? [] : inventory.get(model) ?? [];
-  const quickColors = ready ? availableColors : orderColors;
+  const singleColor = ready && availableColors.length === 1;
+  const quickColors = orderColors;
   const moreColors = [...publicColors, ...availableColors.filter(c => !publicColors.some(p => p.id === c.id))]
     .filter(c => !quickColors.some(quick => quick.id === c.id));
   const extraSelected = sample && !ready && !quickColors.some(c => c.id === choice.color);
@@ -162,7 +191,8 @@ export default function Personalizer({ demoUrl, sample }: { demoUrl: string; sam
     setNotice(""); setReview(next); setBack(false);
     if (!next) window.history.replaceState(null, "", window.location.pathname + (custom ? "?tipo=personalizada" : ""));
     if (next) {
-      if (sample) { setZoomed(false); window.scrollTo({ top:0 }); return; }
+      if (trial) { setZoomed(false); window.scrollTo({ top:0 }); return; }
+      setZoomed(false);
       const link = choiceUrl(window.location.origin, { name, character:model, color:choice.color }, custom);
       setUrl(link);
       window.history.replaceState(null, "", link);
@@ -171,10 +201,30 @@ export default function Personalizer({ demoUrl, sample }: { demoUrl: string; sam
     window.scrollTo({ top: 0 });
   }
   const message = [
-    "¡Hola BioNFC! Quiero pedir la chapita " + petOffers[offer].title.toLowerCase() + " de " + price + ".",
-    custom ? animal + " · Nombre: " + name + " · Te paso una foto para la ilustración." : pet.label + " · Sin nombre",
-    "Fondo: " + color, url,
-  ].join("\n");
+    "¡Hola BIONFC! Quiero pedir esta chapita 🐾",
+    "• " + (custom ? "Personalizada con su carita · " + animal + " · Nombre: " + name : "Diseño listo · " + pet.label),
+    "• Color: " + color,
+    "• Precio: " + price + (!custom && showStock && stock ? (inStock(choice.color) ? " (en stock)" : " (a pedido)") : ""),
+    "• Entrega: " + (receive === "retiro" ? "Retiro en Córdoba" : "Envío por Andreani a " + place.trim()),
+    custom ? (photo ? "• Foto: " + photo : "• Te mando una foto de su carita por acá.") : "",
+    "Diseño: " + url,
+  ].filter(Boolean).join("\n");
+  async function uploadPhoto(file: File) {
+    setNotice(""); setUploading(true);
+    try {
+      const small = await compressImage(file, 1600, .85);
+      const body = new FormData();
+      body.append("foto", small);
+      const response = await fetch("/api/mascotas/foto", { method:"POST", body });
+      const data = await response.json().catch(() => null);
+      if (!response.ok || !data?.url) throw new Error(data?.error ?? "");
+      setPhoto(data.url);
+      setPhotoPreview(URL.createObjectURL(small));
+    } catch (error) {
+      setNotice(error instanceof Error && error.message ? error.message : "No se pudo subir la foto. Probá de nuevo o mandala por WhatsApp.");
+    } finally { setUploading(false); }
+  }
+  const missingPlace = receive === "envio" && !place.trim();
   const medal = <div className="pm-medal">
     {back ? <TagBack id="public" qr={demo} diameter={30} color={choice.color} design="v3" />
       : <TagFront examplePortrait={sample && custom ? (exampleCat ? "jazmin" : "rocco") : undefined} id="public" diameter={30} color={choice.color} character={model} name={custom ? name || exampleName : ""} design={sample ? "titled" : "brand"} />}
@@ -186,13 +236,14 @@ export default function Personalizer({ demoUrl, sample }: { demoUrl: string; sam
   return <div className="pm-workspace">
     {sample && <div className="pm-intro">
       {title}
-      {!review && <div className="pm-delivery" role="group" aria-label="Disponibilidad">
-        <button type="button" aria-pressed={ready} disabled={!sample.length} onClick={()=>delivery(true)}>En stock<small>Ya fabricadas</small></button>
-        <button type="button" aria-pressed={!ready} onClick={()=>delivery(false)}>A pedido<small>24 a 48 h hábiles</small></button>
+      {!review && <p className="pm-perks">NFC + QR · Sin app ni abono · Hecha a mano</p>}
+      {!review && (trial || !!stock?.length) && <div className="pm-delivery" role="group" aria-label="Disponibilidad">
+        <button type="button" aria-pressed={ready} disabled={!stock?.length} onClick={()=>delivery(true)}>En stock<small>Ya fabricadas</small></button>
+        <button type="button" aria-pressed={!ready} onClick={()=>delivery(false)}>A pedido<small>Lista en 2 días hábiles</small></button>
       </div>}
     </div>}
     <section className="pm-stage" aria-label="Vista previa">
-      {sample && <span role="status" className={"pm-availability " + (!custom && stocked(model,choice.color) ? "is-ready" : "")}>
+      {sample && showStock && <span role="status" className={"pm-availability " + (!custom && stocked(model,choice.color) ? "is-ready" : "")}>
         {availability}
       </span>}
       {sample ? <div className="pm-photo-stage" data-zoom={zoomed}>
@@ -206,19 +257,41 @@ export default function Personalizer({ demoUrl, sample }: { demoUrl: string; sam
         {["Frente","Dorso"].map((side,i) => <button key={side} type="button" aria-pressed={back === !!i} onClick={() => setBack(!!i)}>{side}</button>)}
       </div>
       <small>{back ? "Dorso de ejemplo · El QR final será único" : custom ? (name ? "Ejemplo · La ilustración se hace con tu foto" : exampleName + " es un ejemplo · Escribí su nombre") : sample ? color : pet.label + " · " + color}</small>
+      <small className="pm-size">Imagen ilustrativa · Mide 3 cm de diámetro</small>
     </section>
     <section className="pm-panel">
       {!sample && title}
       {review ? <div className="pm-review">
-        <dl>{[["Chapita",petOffers[offer].title],...(custom ? [["Nombre",name.toLocaleUpperCase("es-AR")],["Ilustración",animal + " · A partir de tu foto"]] : [["Modelo",pet.label],["Nombre","Sin nombre"]]),["Color",color],...(sample ? [["Preparación",inStock(choice.color) ? "En stock" : "24 a 48 h hábiles"]] : []),["Precio",price]].map(([k,v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+        <dl>{[["Chapita",petOffers[offer].title],...(custom ? [["Nombre",name.toLocaleUpperCase("es-AR")],["Ilustración",animal + " · A partir de tu foto"]] : [["Modelo",pet.label],["Nombre","Sin nombre"]]),["Color",color],...(sample ? [["Preparación",inStock(choice.color) ? "En stock" : "Lista en 2 días hábiles"]] : []),["Precio",price + (review && receive === "envio" ? " + envío" : "")]].map(([k,v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
         <button type="button" onClick={() => showReview(false)}><FiEdit2 /> Editar diseño</button>
-        {sample ? <p>Estás en una prueba. No se envía ningún pedido.</p> : <>
-        <p>{custom && "Cuando se abra WhatsApp, adjuntá una foto de frente donde se vean las orejas. "}Coordiná el pago y la entrega por chat.</p>
-        <a className="pm-primary" href={CONTACT_WHATSAPP + "?text=" + encodeURIComponent(message)} target="_blank" rel="noreferrer"><FaWhatsapp /> Pedir por WhatsApp</a>
-        <button type="button" onClick={async () => {
-          try { await navigator.clipboard.writeText(url); setNotice("Enlace copiado."); }
-          catch { setNotice("Copiá el enlace del diseño desde la barra de direcciones."); }
-        }}><FiCopy /> Copiar enlace del diseño</button></>}
+        {custom && <div className="pm-order-photo">
+          <strong>Foto de {name || "tu mascota"}</strong>
+          <p>De frente, con buena luz y que se vean las orejas. Te mostramos gratis por WhatsApp cómo queda antes de hacerla.</p>
+          <label className="pm-upload" aria-busy={uploading}>
+            {photoPreview ? <img src={photoPreview} alt="" /> : <FiUpload aria-hidden="true" />}
+            <span>{uploading ? "Subiendo…" : photo ? "Cambiar foto" : "Subir foto"}</span>
+            <input type="file" accept="image/jpeg,image/png,image/webp,image/heic" hidden disabled={uploading}
+              onChange={e => { const file = e.target.files?.[0]; e.target.value = ""; if (file) uploadPhoto(file); }} />
+          </label>
+        </div>}
+        <fieldset className="pm-receive">
+          <legend>¿Cómo la recibís?</legend>
+          {([["envio","Envío a todo el país","Por Andreani, a domicilio o sucursal"],["retiro","Retiro en Córdoba","Coordinamos día y lugar"]] as const).map(([key,label,hint]) =>
+            <label key={key} className="pm-option"><input type="radio" name="receive" checked={receive === key} onChange={() => { setReceive(key); setNotice(""); }} /><span><b>{label}</b><small>{hint}</small></span></label>)}
+          {receive === "envio" && <label className="pm-name">Ciudad o código postal
+            <input ref={placeInput} aria-invalid={placeError} value={place} onChange={e => { setPlace(e.target.value); setPlaceError(false); }} maxLength={60} placeholder="Ej. Villa María o 5900" autoComplete="address-level2" />
+          </label>}
+          {receive === "envio" && placeError && <small className="pm-error" role="alert">Escribí tu ciudad o código postal para cotizar el envío.</small>}
+          <small>{receive === "envio" ? "El envío lo paga quien compra. Te lo cotizamos por WhatsApp." : "Sin costo de envío. Lo coordinamos por WhatsApp."}</small>
+        </fieldset>
+        <p className="pm-pay">Pago por transferencia · Te pasamos los datos por WhatsApp.</p>
+        {trial ? <p>Estás en una prueba. No se envía ningún pedido.</p> : <>
+        <a className="pm-primary" href={CONTACT_WHATSAPP + "?text=" + encodeURIComponent(message)} target="_blank" rel="noreferrer"
+          aria-busy={uploading}
+          onClick={e => {
+            if (uploading) { e.preventDefault(); return; }
+            if (missingPlace) { e.preventDefault(); setPlaceError(true); placeInput.current?.focus(); }
+          }}><FaWhatsapp /> Pedir por WhatsApp</a></>}
       </div> : <form onSubmit={e => {
         e.preventDefault();
         if (custom && (!name || /[\p{C}\u2028\u2029]/u.test(name))) { setNotice("Escribí un nombre válido."); return; }
@@ -232,7 +305,7 @@ export default function Personalizer({ demoUrl, sample }: { demoUrl: string; sam
         </div>}
         {custom ? <>
           <div className="pm-photo"><FiCamera /><div><strong>De tu foto a su chapita</strong>
-            <p>Al hacer el pedido, mandanos por WhatsApp una foto de frente. La usamos para dibujar su carita y sus marcas.</p>
+            <p>{trial ? "Al hacer el pedido, mandanos por WhatsApp una foto de frente." : "En el paso siguiente subís una foto de frente."} La usamos para dibujar su carita y sus marcas.</p>
           </div></div>
           {sample ? <div className="pm-examples" role="group" aria-label="Ejemplos de retratos">
             {(["rocco","jazmin"] as const).map((id,i) => <button key={id} type="button" aria-pressed={exampleCat === !!i} onClick={()=>selectExample(!!i)}>
@@ -247,6 +320,19 @@ export default function Personalizer({ demoUrl, sample }: { demoUrl: string; sam
             <input value={choice.name} placeholder="Ej. Luna" required maxLength={14} autoComplete="off" onChange={e => change({ name: e.target.value })} />
           </label>
         </> : <>
+          {ready && <div className="pm-stock-palette">
+            <div className="pm-tools">
+              <strong>{singleColor ? "Color de " : "Colores de "}{pet.label}</strong>
+              <span>{color}</span>
+            </div>
+            <div className="pm-shades">
+              <div className="pm-colors" role="group" aria-label={"Colores de " + pet.label}>
+                {availableColors.map(swatch)}
+                {singleColor && <span className="pm-only">Único color en stock</span>}
+              </div>
+              {singleColor && <button type="button" className="pm-other" onClick={()=>delivery(false)}>Ver otros colores</button>}
+            </div>
+          </div>}
           {compactList ? <div className="pm-tools"><strong>Elegí el dibujo</strong><span>Sin nombre</span></div> : <>
           <div className="pm-tools"><strong>Elegí el dibujo</strong>
             {sample && <button type="button" className="pm-find" aria-expanded={searchOpen} onClick={()=>{setSearchOpen(!searchOpen); setSearch("");}}><FiSearch/>{searchOpen ? "Cerrar" : "Buscar"}</button>}
@@ -255,36 +341,42 @@ export default function Personalizer({ demoUrl, sample }: { demoUrl: string; sam
           </div>
           {(!sample || searchOpen) && <label className="pm-search"><FiSearch /><input autoFocus={!!sample} type="search" onKeyDown={event => { if (event.key === "Enter") { event.preventDefault(); if (pets.length === 1) chooseDrawing(pets[0].id); event.currentTarget.blur(); } }} aria-label="Buscar por raza o color" placeholder="Buscar por raza o color" value={search} onChange={e => {setSearch(e.target.value); grid.current?.scrollTo(0,0);}} /></label>}
           </>}
-          <div className="pm-grid" ref={grid} role="group" aria-label="Dibujos">
-            {pets.map(p => <button type="button" key={p.id} aria-pressed={choice.character === p.id} onClick={() => chooseDrawing(p.id)}>
+          <div className="pm-grid" data-stock={ready || undefined} ref={grid} role="group" aria-label="Dibujos">
+            {pets.map(p => <button type="button" key={p.id} aria-description={ready ? inventory.get(p.id)?.map(c => colorLabel(c.id)).join(", ") : undefined} aria-pressed={choice.character === p.id} onClick={() => chooseDrawing(p.id)}>
+              {ready && <StockDots colors={inventory.get(p.id) ?? []} />}
               <Image src={p.faceSrc} alt="" width={58} height={58} unoptimized />{p.label}{choice.character === p.id && <FiCheck aria-hidden="true" />}
             </button>)}
             {!pets.length && <p>Probá con otra raza o <button type="button" onClick={() => {setSearch(""); setFilter("Todos"); setSearchOpen(false); if (ready) delivery(false);}}>ver todos los dibujos</button>.</p>}
           </div>
         </>}
+        {!ready && <>
         <div className="pm-tools"><strong>Color de fondo</strong><span>{extraSelected && <i className="pm-extra-shade" aria-hidden="true" style={{background:extraShade}} />}{color}</span></div>
         {sample ? <>
-          <div className="pm-shades" data-order={!ready || undefined} data-many={quickColors.length >= 6 || undefined}>
+          <div className="pm-shades" data-order>
             <div className="pm-colors" role="group" aria-label="Color de fondo">{quickColors.map(swatch)}</div>
-            {!ready && <button type="button" className="pm-custom-color" aria-expanded={palette} aria-controls="pm-palette" onClick={()=>setPalette(!palette)}>
+            <button type="button" className="pm-custom-color" aria-expanded={palette} aria-controls="pm-palette" onClick={()=>setPalette(!palette)}>
               <span aria-hidden="true"/>Color personalizado{extraSelected && <FiCheck aria-hidden="true" />}
-            </button>}
+            </button>
           </div>
-          {!ready && <div id="pm-palette" hidden={!palette}>
+          <div id="pm-palette" hidden={!palette}>
             <div className="pm-colors" role="group" aria-label="Más colores">
               {moreColors.map(swatch)}
             </div>
             <label className="pm-picker"><input type="color" aria-label="Elegir tono exacto" value={choice.color.startsWith("#") ? choice.color : "#5966dd"} onChange={e=>change({color:e.target.value})}/> Elegí tu propio tono</label>
-          </div>}
-
+          </div>
         </> : <>
           <div className="pm-colors" role="group" aria-label="Color de fondo">{publicColors.map(swatch)}</div>
           <label className="pm-picker"><input type="color" aria-label="Elegir otro color" value={choice.color.startsWith("#") ? choice.color : "#5966dd"} onChange={e => change({color:e.target.value})} /> Elegir otro color</label>
+        </>}
         </>}
         {!sample && <p role="status">{custom ? "La hacemos a pedido con su foto y nombre." : stock === null ? "Consultá disponibilidad al pedirla." : stock.includes(model + "/" + choice.color.toLowerCase()) ? "En stock para este dibujo y color." : "La hacemos a pedido en este color."}</p>}
         <button className="pm-primary" type="submit">Revisar pedido · {price} <FiArrowRight /></button>
         {sample && ready ? <button type="button" className="pm-upgrade" onClick={()=>{delivery(false); window.scrollTo({top:0});}}>Ver más dibujos, colores y opciones con nombre →</button> : !sample && !custom && <button type="button" className="pm-upgrade" onClick={() => selectOffer("custom")}>Sumá su retrato y nombre por {petUpgrade} más</button>}
       </form>}
+      {!review && <div className="pm-real">
+        <strong>Así quedan de verdad</strong>
+        <div>{(["rocco","nala","jazmin","arcoiris"] as const).map(id => <Image key={id} unoptimized src={`/marketing/pets/reales/${id}.webp`} width={64} height={80} alt={`Chapita real ${id === "arcoiris" ? "arcoíris" : id}`} />)}</div>
+      </div>}
       {notice && <p role="status">{notice}</p>}
     </section>
   </div>;
