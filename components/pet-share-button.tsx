@@ -1,12 +1,12 @@
 "use client";
 
 // Compartir una chapita, según el momento:
-//  · Normal: una imagen (para mostrarla con orgullo) y el link.
+//  · En Mis chapitas se puede compartir el retrato sin incluir el enlace a la ficha.
 //  · Perdida: la imagen con "¡ESTOY PERDIDO/A!", y el link con el pedido de ayuda.
 // Una sola imagen, la vertical: Instagram ya pregunta Historia, Reel o Feed al recibirla (antes
 // había "Historia" y "Publicación" y se elegía dos veces), y en el feed la recorta al medio, donde
 // está todo lo importante (ver Story en app/api/og/mascota).
-// Las imágenes llevan la dirección de su página escrita (un QR no sirve en algo que se mira en el
+// Las imágenes de búsqueda llevan la dirección de su página escrita (un QR no sirve en algo que se mira en el
 // mismo celular) y salen de app/api/og/mascota. Se bajan antes de que toquen la opción: el
 // celular solo deja abrir su menú de compartir justo después de un toque, así que tienen que estar
 // listas. Con ese menú se elige Instagram, WhatsApp, etc.; en la compu se descargan.
@@ -19,7 +19,7 @@ import { FiDownload, FiImage, FiLink, FiShare2 } from "react-icons/fi";
 type Kind = "historia";
 // version: la de petImageVersion (lib/pet.ts). Con ella las imágenes se bajan una sola vez mientras
 // no cambie nada; sin ella, se arman de nuevo cada vez.
-type Props = { path: string; petName: string; lost: boolean; lostZone?: string; female?: boolean; version?: string };
+type Props = { path: string; petName: string; lost: boolean; lostZone?: string; female?: boolean; separateLink?: boolean; version?: string };
 
 // Después de compartir la imagen: una línea y listo. La imagen ya trae la dirección escrita, así
 // que sirve igual sin más pasos. Los del sticker "Enlace" (para que el link se pueda tocar en la
@@ -39,7 +39,7 @@ function LinkHelp({ linkReady, lost = false }: { linkReady: boolean; lost?: bool
   </div>;
 }
 
-export function PetSharePanel({ path, petName, lost, lostZone = "", female = false, version }: Props) {
+export function PetSharePanel({ path, petName, lost, lostZone = "", female = false, separateLink = false, version }: Props) {
   const [files, setFiles] = useState<Partial<Record<Kind, { file: File; preview: string }>>>({});
   const [failed, setFailed] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -56,27 +56,30 @@ export function PetSharePanel({ path, petName, lost, lostZone = "", female = fal
 
   useEffect(() => {
     const urls: string[] = [];
+    const controller = new AbortController();
     const stamp = version || String(Date.now());
     for (const kind of ["historia"] as Kind[]) {
-      fetch(`/api/og/mascota/${slug}?formato=${kind}&v=${stamp}`)
+      fetch(`/api/og/mascota/${slug}?formato=${separateLink ? "retrato" : kind}&v=${stamp}`, { signal: controller.signal })
         .then((response) => { if (!response.ok) throw new Error(String(response.status)); return response.blob(); })
         .then((blob) => {
+          if (controller.signal.aborted) return;
           const file = new File([blob], `${name.replace(/[^\p{L}\p{N}]+/gu, "-")}-${lost ? "perdido" : "bionfc"}-${kind}.jpg`, { type: blob.type || "image/jpeg" });
           const preview = URL.createObjectURL(blob);
           urls.push(preview);
           setFiles((current) => ({ ...current, [kind]: { file, preview } }));
         })
-        .catch(() => setFailed(true));
+        .catch(() => { if (!controller.signal.aborted) setFailed(true); });
     }
-    return () => urls.forEach((url) => URL.revokeObjectURL(url));
-  }, [slug, name, lost, version]);
+    return () => { controller.abort(); urls.forEach((url) => URL.revokeObjectURL(url)); };
+  }, [slug, name, lost, version, separateLink]);
 
   function shareImage(kind: Kind) {
     const ready = files[kind];
     if (!ready) return;
-    if (kind === "historia") setStoryTapped(true);
-    // Los dos en el mismo toque, sin esperar: copiar el link (para el sticker) y compartir.
-    navigator.clipboard?.writeText(pageUrl()).then(() => setLinkReady(true), () => {});
+    if (!separateLink) {
+      setStoryTapped(true);
+      navigator.clipboard?.writeText(pageUrl()).then(() => setLinkReady(true), () => {});
+    }
     if (canShareFiles(ready.file)) {
       // Si cerró el menú, nada; si el navegador no pudo abrirlo, se descarga.
       navigator.share({ files: [ready.file] }).catch((error: Error) => { if (error.name !== "AbortError") download(ready); });
@@ -102,7 +105,7 @@ export function PetSharePanel({ path, petName, lost, lostZone = "", female = fal
       try { await navigator.share({ title: name, text, url }); return; } catch (error) { if ((error as Error).name === "AbortError") return; }
     }
     try {
-      await navigator.clipboard.writeText(`${text} ${url}`);
+      await navigator.clipboard.writeText(separateLink ? url : `${text} ${url}`);
       setCopied(true);
       setTimeout(() => setCopied(false), 2500);
     } catch {
@@ -116,7 +119,7 @@ export function PetSharePanel({ path, petName, lost, lostZone = "", female = fal
     return <button type="button" key={kind} className="pet-share-option" disabled={!ready} onClick={() => shareImage(kind)}>
       <span className="pet-share-thumb" data-kind={kind}>{/* eslint-disable-next-line @next/next/no-img-element -- imagen recién generada */}{ready ? <img src={ready.preview} alt="" /> : failed ? "!" : <i className="spin" aria-hidden="true" />}</span>
       <span><strong><FiImage aria-hidden="true" /> Compartir imagen</strong>
-        <small>{failed && !ready ? "No pudimos prepararla. Cerrá y probá de nuevo." : !ready ? "Preparando la imagen…" : lost ? "Para historias, estados o grupos de Facebook." : "Para tu historia o tu estado de WhatsApp."}</small></span>
+        <small>{failed && !ready ? "No pudimos prepararla. Cerrá y probá de nuevo." : !ready ? "Preparando la imagen…" : lost ? "Para historias, estados o grupos de Facebook." : separateLink ? "Para historias y estados, sin enlace ni datos de contacto." : "Para tu historia o tu estado de WhatsApp."}</small></span>
       {download && <FiDownload className="pet-share-go" aria-label="Descargar" />}
     </button>;
   };
@@ -126,7 +129,7 @@ export function PetSharePanel({ path, petName, lost, lostZone = "", female = fal
     {storyTapped && <LinkHelp linkReady={linkReady} lost={lost} />}
     <button type="button" className="pet-share-option" onClick={shareLink}>
       <span className="pet-share-thumb is-icon"><FiLink aria-hidden="true" /></span>
-      <span><strong>{copied ? "¡Link copiado!" : "Enviar link"}</strong><small>{lost ? "Por WhatsApp o donde quieras. Se abre con su foto y el aviso." : "Por WhatsApp o donde quieras. Se ve con su foto."}</small></span>
+      <span><strong>{copied ? "¡Enlace copiado!" : separateLink ? "Compartir ficha" : "Enviar link"}</strong><small>{lost ? "Por WhatsApp o donde quieras. Se abre con su foto y el aviso." : separateLink ? "El enlace permite ver los contactos públicos de la familia." : "Por WhatsApp o donde quieras. Se ve con su foto."}</small></span>
     </button>
     {manual && <label className="pet-share-manual"><span>Copiá este link:</span><input readOnly value={manual} onFocus={(event) => event.currentTarget.select()} autoFocus /></label>}
   </>;
@@ -193,12 +196,12 @@ export default function PetShareButton({ className = "", label, icon, ...props }
   const [open, setOpen] = useState(false);
   const name = props.petName.trim() || "mi mascota";
   return <>
-    <button type="button" className={className} onClick={() => { setOpen(true); sheet.current?.showModal(); }}>
+    <button type="button" aria-haspopup="dialog" className={className} onClick={() => { setOpen(true); sheet.current?.showModal(); }}>
       {icon || <FiShare2 aria-hidden="true" />}{label || (props.lost ? "Compartir que se perdió" : "Compartir")}
     </button>
     <dialog ref={sheet} className="pet-share-sheet" aria-label="Compartir" onClose={() => setOpen(false)} onClick={(event) => { if (event.target === sheet.current) sheet.current.close(); }}>
       <div className="pet-share-head"><strong>{props.lost ? `Ayudá a encontrar a ${name}` : `Compartí la chapita de ${name}`}</strong><button type="button" onClick={() => sheet.current?.close()} aria-label="Cerrar">✕</button></div>
-      <p className="pet-share-tip">{props.lost ? "Subila a tus historias y a los grupos de mascotas perdidas de tu zona. La imagen tiene la dirección de su página para que te avisen." : "Una imagen linda para tus redes, con la dirección de su chapita."}</p>
+      <p className="pet-share-tip">{props.lost ? "Subila a tus historias y a los grupos de mascotas perdidas de tu zona. La imagen tiene la dirección de su página para que te avisen." : props.separateLink ? "Elegí qué querés compartir." : "Una imagen linda para tus redes, con la dirección de su chapita."}</p>
       {open && <PetSharePanel {...props} />}
     </dialog>
   </>;

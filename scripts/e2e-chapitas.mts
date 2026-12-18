@@ -287,9 +287,11 @@ async function run() {
     const old = await fetch(`${BASE}/mascota/${published?.pet_slug}`, { redirect: "manual" });
     check("Link: el anterior redirige al actual", old.status === 307 && (old.headers.get("location") || "").includes(renamed?.pet_slug || "?"), `${old.status} → ${old.headers.get("location")}`);
 
-    // 7. Mis chapitas con la mascota en casa: sin "Compartir" (solo aparece si se perdió).
+    // 7. En casa se comparte el retrato o la ficha, sin activar una alerta.
     await go(`${BASE}/mi`);
-    check("Mis chapitas: en casa no ofrece Compartir", await waitFor("Boolean(document.querySelector('.mi-pet-actions')) && !document.querySelector('.mi-pet-actions button')", 20));
+    check("Mis chapitas: compartir ficha activa", await waitFor("document.querySelector('.mi-pet-actions > button:not(.is-urgent)')?.textContent === 'Compartir'", 20));
+    await click(".mi-pet-actions > button:not(.is-urgent)");
+    check("Mis chapitas: imagen y ficha por separado", await waitFor("document.querySelector('.pet-share-sheet[open]')?.textContent.includes('Compartir ficha') && document.querySelector('.pet-share-sheet[open] .pet-share-thumb img') !== null", 40));
     // Perdida: "Compartir que se perdió" arriba, y prepara la imagen.
     const { data: home } = await admin.from("landings").select("button_style").eq("id", data.tagId).single();
     const homeStyle = home!.button_style as { pet: Record<string, unknown> };

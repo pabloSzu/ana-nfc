@@ -7,6 +7,7 @@ import { getSiteOrigin } from "@/lib/site-url";
 // Imágenes de una chapita para compartir, con los colores del diseño elegido:
 //  · (sin ?formato) 1200×630: la que se ve al mandar el link por WhatsApp. La usa la metadata de
 //    app/[slug]/page.tsx.
+//  · ?formato=retrato 1080×1920: imagen social sin la dirección de la ficha.
 //  · ?formato=historia 1080×1920: para historias, estados de WhatsApp y reels.
 //  · ?formato=publicacion 1080×1350: para el feed de Instagram y grupos de Facebook.
 // Si no está perdida, la historia y la publicación son una polaroid (Polaroid).
@@ -140,7 +141,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
   // misma página que /mascota/slug.
   const landingSlug = (data as { slug?: string } | null)?.slug || slug;
   const address = `${new URL(getSiteOrigin()).host}/${landingSlug}`;
-  const photoSize = photoSizeFor(format, pet.lost);
+  const portrait = format === "retrato";
+  const photoSize = portrait ? 490 : photoSizeFor(format, pet.lost);
   const [photo, fonts] = await Promise.all([
     landing.logo_url ? framedPhoto(landing.logo_url, Math.min(photoSize * 2, 1080), pet.photo) : null,
     loadFonts(),
@@ -154,6 +156,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
 
   // Las de compartir, en JPG: se ven igual y pesan un quinto (Instagram las recomprime igual).
   const asJpeg = async (image: ImageResponse) => new Response(new Uint8Array(await sharp(Buffer.from(await image.arrayBuffer())).jpeg({ quality: 86, mozjpeg: true }).toBuffer()), { headers: { "Content-Type": "image/jpeg", "Cache-Control": cacheControl } });
+  if (portrait) return asJpeg(new ImageResponse(<Polaroid pet={pet} name={name} photo={photo} address="" post={false} />, options(1080, 1920)));
   if (!pet.lost && (format === "historia" || format === "publicacion")) {
     const post = format === "publicacion";
     return asJpeg(new ImageResponse(<Polaroid pet={pet} name={name} photo={photo} address={address} post={post} />, options(1080, post ? 1350 : 1920)));
@@ -319,7 +322,7 @@ function Polaroid({ pet, name, photo, address, post }: { pet: PetData; name: str
       </div>
     </div>
     <div style={{ display: "flex", marginTop: m.brandGap }}><Brand /></div>
-    <div style={{ display: "flex", marginTop: 22 }}><Pill address={address} /></div>
+    {address && <div style={{ display: "flex", marginTop: 22 }}><Pill address={address} /></div>}
   </div>;
 }
 

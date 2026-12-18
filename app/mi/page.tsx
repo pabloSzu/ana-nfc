@@ -35,19 +35,21 @@ export default async function OwnerHome({ searchParams }: { searchParams: Promis
       const live = page.published && !page.blocked_at;
       // Ficha incompleta: sin foto o sin ningún dato de la mascota. Lleva directo a lo que falta.
       const hasFicha = (pet.birth ? 1 : 0) + petRows(pet.about, PET_ABOUT_FIELDS).length + petRows(pet.health, PET_HEALTH_FIELDS).length + (pet.finder.trim() ? 1 : 0) > 0;
-      const missing = live && !pet.lost && (!page.logo_url ? "pet" : !hasFicha ? "ficha" : "");      const publicPath = `/mascota/${encodeURIComponent(page.pet_slug || page.slug)}`;
+      const missing = live && !pet.lost && (!page.logo_url ? "pet" : !hasFicha ? "ficha" : "");
+      const petName = page.business_name || "";
+      const publicPath = `/mascota/${encodeURIComponent(page.pet_slug || page.slug)}`;
       return <li key={page.id} className={`mi-pet${pet.lost ? " is-lost" : ""}`}>
         <Link className="mi-pet-card" href={`/mi/chapita/${page.id}`}>
           <span className="mi-pet-photo">{/* eslint-disable-next-line @next/next/no-img-element -- foto de la mascota */}{photo ? <img src={photo} alt="" style={petPhotoStyle(pet.photo)} /> : "🐾"}{pet.lost && <em className="mi-pet-badge">🚨 {petGendered(pet, "Perdido", "Perdida")}</em>}</span>
           <span className="mi-pet-copy"><strong>{page.business_name || "Sin nombre todavía"}</strong><small>{page.blocked_at ? "Pausada por BIONFC" : pet.lost ? "🚨 Aviso de perdido activo" : page.published ? "Chapita activa" : <>Sin terminar · <b>Continuar →</b></>}</small></span>
         </Link>
         {missing && <Link className="mi-pet-incomplete" href={`/mi/chapita/${page.id}?completar`}>Ficha incompleta · <b>Completar</b></Link>}
-        {/* Compartir, solo si se perdió (ahí sí importa, y va arriba en rojo). Con la mascota en casa
-            casi nadie la comparte: se ofrece al terminar de armarla ("Subir a mi historia"). */}
         <div className="mi-pet-actions">
           <Link href={`/mi/chapita/${page.id}`}><FiEdit2 aria-hidden="true" />Editar</Link>
-          {live && pet.lost && <PetShareButton path={publicPath} petName={page.business_name || ""} lost={pet.lost} lostZone={pet.lostZone} female={petIsFemale(pet)} version={petImageVersion(pet, page.business_name || "", page.logo_url || "", page.pet_slug || page.slug)} className={pet.lost ? "is-urgent" : ""} />}
-          {live && <a href={publicPath} target="_blank" rel="noopener noreferrer"><FiEye aria-hidden="true" />Ver página</a>}
+          {live && <a href={publicPath} target="_blank" rel="noopener noreferrer"><FiEye aria-hidden="true" />Ver ficha</a>}
+          {live && <PetShareButton path={publicPath} petName={petName} lost={pet.lost} lostZone={pet.lostZone}
+            female={petIsFemale(pet)} version={petImageVersion(pet, petName, page.logo_url || "", page.pet_slug || page.slug)}
+            separateLink={!pet.lost} className={pet.lost ? "is-urgent" : ""} />}
           {/* Perdida: el cartel A4 para pegar en la calle. */}
           {live && pet.lost && <Link href={`/mi/chapita/${page.id}/cartel`}><FiPrinter aria-hidden="true" />Cartel</Link>}
         </div>
