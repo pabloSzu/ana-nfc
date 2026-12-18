@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { LuCopy, LuMoveDiagonal2, LuRotateCcw, LuX } from "react-icons/lu";
 import { PawShape } from "./custom-drawing";
-import { behindPlate, catalogFrame, center, cropBox, defaultFront, defaultPaws, frontForArt, pawMode, type CustomArt, type PawPair, type Frame, type FrontEdit, type BatchFront, type FrontVersion } from "./custom-art";
+import { catalogFrame, center, cropBox, defaultFront, defaultPaws, frontForArt, pawMode, type CustomArt, type PawPair, type Frame, type FrontEdit, type BatchFront, type FrontVersion } from "./custom-art";
 import { readChoice } from "./tag-choice";
 import { ArtEditor } from "./art-editor";
 import CharacterPicker from "./character-picker";
@@ -53,18 +53,6 @@ export function DrawingLayer({ front = defaultFront, frontVersion, art, onChange
       <button type="button" className="td-paw-reset" onClick={() => change({ ...defaultPaws, enabled: true })}>
         <LuRotateCcw aria-hidden="true" /> Restablecer patitas
       </button>
-    </details>}
-    {mode !== "pair" && <details key="layers">
-      <summary>Posición del dibujo</summary>
-      <div className="td-layer" role="group" aria-label="Posición del dibujo respecto de la placa">
-        <div>
-          {[true, false].map(behind => <button key={String(behind)} type="button" aria-pressed={behindPlate(mode, front, frontVersion) === behind}
-            onClick={() => onChange({ ...front, behindPlate: behind })}>
-            <span aria-hidden="true" className={behind ? "is-behind" : ""} />
-            {behind ? "Detrás de la placa" : "Sobre la placa"}
-          </button>)}
-        </div>
-      </div>
     </details>}
   </div>;
 }

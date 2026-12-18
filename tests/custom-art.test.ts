@@ -53,24 +53,40 @@ test("el recorte conserva el apoyo en la placa y el zoom es independiente", () =
   assert.equal(cropBox(bounds, named, false).y, 4);
 });
 
+test("al bajar un SVG con nombre el recorte acompaña la cara sin mover el catálogo", () => {
+  for (const design of ["brand", "titled"]) {
+    const down = { ...center, y: 10 };
+    for (const custom of [true, false]) {
+      const bounds = drawingBounds(design, true, custom);
+      assert.equal(cropBox(bounds, center, true).y, 0);
+      assert.equal(cropBox(bounds, down, true).y, custom ? 0.8 : 0);
+      assert.equal(cropBox(drawingBounds(design, true, custom, 6), down, true).y, 0);
+    }
+  }
+});
+
 test("rechaza marcos fuera de rango", () => {
   for (const bad of [{ cropWidth: 121 }, { cropHeight: 0 }, { circle: "si" }, { cropHeight: NaN }]) {
     assert.equal(cleanFront({ ...defaultFront, stock: { ...center, ...bad } }), undefined);
   }
 });
 
-test("conserva la posición detrás de la placa sin cambiar el orden de diseños anteriores", () => {
+test("los SVG van sobre la placa con o sin patas y las reimpresiones conservan sus capas", () => {
   const behind = { ...defaultFront, behindPlate: true };
   assert.deepEqual(cleanFront(JSON.parse(JSON.stringify(behind))), behind);
   assert.deepEqual(cleanFront(defaultFront), defaultFront);
   const above = cleanFront({ ...behind, behindPlate: false });
   assert.equal(above?.behindPlate, false);
   assert.equal(behindPlate("none", above), false);
-  assert.equal(behindPlate("none", defaultFront), true);
+  for (const mode of ["none", "original", "pair"] as const) {
+    assert.equal(behindPlate(mode, defaultFront), false);
+    assert.equal(behindPlate(mode, behind), false);
+  }
+  assert.equal(behindPlate("none", defaultFront, versionForBatch({ frontVersion: 6 })), true);
   assert.equal(behindPlate("none", defaultFront, 2), false);
   assert.equal(behindPlate("original", defaultFront), false);
-  assert.equal(behindPlate("original", behind), true);
-  assert.equal(behindPlate("pair", above), true);
+  assert.equal(behindPlate("original", behind, 6), true);
+  assert.equal(behindPlate("pair", above, 6), true);
   assert.equal(cleanFront({ ...behind, behindPlate: "false" }), undefined);
 });
 

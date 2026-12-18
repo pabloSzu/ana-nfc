@@ -121,8 +121,9 @@ export function pawMode(front?: FrontEdit, art?: CustomArt) {
   return art.paws ? "original" : "none";
 }
 
-// La placa oculta el corte de una cara sola. Las patas integradas van con el dibujo.
+// Las reimpresiones conservan las capas originales del lote.
 export function behindPlate(mode: ReturnType<typeof pawMode>, front?: FrontEdit, version: FrontVersion = FRONT_VERSION) {
+  if (version >= 7) return false;
   return mode === "pair" || (front?.behindPlate ?? (version >= 3 && mode === "none"));
 }
 
@@ -147,11 +148,12 @@ export function cleanFront(input: unknown): FrontEdit | undefined {
   } catch { return; }
 }
 
-export const FRONT_VERSION = 6;
+export const FRONT_VERSION = 7;
 export type BatchFront = "brand" | "titled";
-export type FrontVersion = 1 | 2 | 3 | 4 | 5 | typeof FRONT_VERSION;
+export type FrontVersion = 1 | 2 | 3 | 4 | 5 | 6 | typeof FRONT_VERSION;
 export function versionForBatch(setup?: Record<string, unknown> | null): FrontVersion {
   if (!setup || setup.frontVersion === FRONT_VERSION) return FRONT_VERSION;
+  if (setup.frontVersion === 6) return 6;
   if (setup.frontVersion === 5) return 5;
   if (setup.frontVersion === 4) return 4;
   if (setup.frontVersion === 3) return 3;
@@ -170,12 +172,13 @@ export function catalogFrame(character: string, design: string, version: FrontVe
 // Coordenadas de la chapita en un lienzo de 100 × 100. La base del dibujo
 // pisa 3,5 unidades de la placa para que las patitas apoyen sobre el borde.
 export function drawingBounds(design: string, named: boolean, custom: boolean, version: FrontVersion = FRONT_VERSION) {
+  const extraDrop = custom && named && version >= 7 ? 0.8 : 0;
   // El título curvo requiere espacio para las orejas. Conservamos la base de las
   // patas y la placa en el mismo lugar que en el frente sin título.
   if (design === "titled") {
     const plateY = 66.2;
     const y = named ? 24.5 : 25;
-    return { width: named ? 70 : 76, height: (named ? plateY + 3.5 : 79) - y, y, minY: 15, plateY, logoShift: 1.7, safeEdge: true };
+    return { extraDrop, width: named ? 70 : 76, height: (named ? plateY + 3.5 : 79) - y, y, minY: 15, plateY, logoShift: 1.7, safeEdge: true };
   }
   if (version !== 1 && (design === "brand" || design === "minimal" || design === "classic")) {
     const classic = design === "classic";
@@ -186,7 +189,7 @@ export function drawingBounds(design: string, named: boolean, custom: boolean, v
     const plateY = (classic ? 60 : 64.5) + shift;
     const bottom = named ? plateY + 3.5 : (classic ? 75 : 80) + shift;
     const minY = classic ? 20 : design === "minimal" ? 10 : 15;
-    return { width: named ? 70 : 76, height: bottom - y, y, minY, plateY, logoShift, safeEdge: true };
+    return { extraDrop, width: named ? 70 : 76, height: bottom - y, y, minY, plateY, logoShift, safeEdge: true };
   }
   const offset = ["test2", "test3", "test5"].includes(design) ? 3 : 0;
   const room = design === "brand" || design === "minimal" ? 2 : 0;
@@ -237,11 +240,13 @@ export function catalogPawOffset(character: string, height: number) {
 }
 
 // La ventana recorta el dibujo sin cambiar su escala ni el punto de apoyo sobre la placa.
-export function cropBox(bounds: { width: number; height: number; y: number; minY?: number }, frame: Frame, named: boolean) {
+export function cropBox(bounds: { width: number; height: number; y: number; minY?: number; extraDrop?: number }, frame: Frame, named: boolean) {
   const top = bounds.minY ?? (bounds.y < 20 ? 10 : 20);
   const maxHeight = Math.min(110, Math.floor(100 * (bounds.height + bounds.y - top) / bounds.height));
   const height = bounds.height * Math.min(maxHeight, frame.cropHeight ?? 100) / 100;
   const width = frame.circle ? height : bounds.width * (frame.cropWidth ?? 100) / 100;
-  const y = (bounds.height - height) * (named || height > bounds.height ? 1 : .5);
+  // Al bajar la cara, acompañar la punta de la lengua sin invadir el nombre.
+  const drop = Math.min(bounds.extraDrop ?? 0, Math.max(0, frame.y * bounds.height / 100));
+  const y = (bounds.height - height) * (named || height > bounds.height ? 1 : .5) + drop;
   return { x: (bounds.width - width) / 2, y, width, height, maxHeight };
 }

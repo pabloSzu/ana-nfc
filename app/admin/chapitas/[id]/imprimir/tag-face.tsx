@@ -319,7 +319,7 @@ export const TagFront = memo(function TagFront({ examplePortrait, frontVersion =
       <CustomDrawing titleRadius={!legacy && showTitle ? title.r : undefined} id={id} art={custom} frame={frame} faceOnly={mode !== "original"} chest={overlap ? { color: chestColors[animal.id] ?? "#f8efe4", edge: bounds.plateY - overlap } : undefined} imageY={custom ? 0 : catalogPawOffset(animal.id, bounds.height)} src={namedArt} named bounds={bounds} />}
       {behind && plate}
       {paws && <Paws fine={frontVersion >= 3} pair={paws} offset={frame.x * bounds.width / 100} top={bounds.plateY} />}
-      <text x="50" y={bounds.plateY + (legacy ? 9.1 : 8.8) + size * .35} textAnchor="middle" fill="#1d1a18" fontFamily="Poppins, Arial, sans-serif" fontSize={size} fontWeight="800" {...(squeeze ? { textLength: NAME_MAX_WIDTH, lengthAdjust: "spacingAndGlyphs" } : {})}>{cleanName}</text>
+      <text x="50" y={bounds.plateY + (legacy ? 9.1 : 8.8) + size * .35} textAnchor="middle" fill="#1d1a18" {...(custom && frontVersion >= 7 ? { stroke: "#fff", strokeWidth: .55, paintOrder: "stroke" as const } : {})} fontFamily="Poppins, Arial, sans-serif" fontSize={size} fontWeight="800" {...(squeeze ? { textLength: NAME_MAX_WIDTH, lengthAdjust: "spacingAndGlyphs" } : {})}>{cleanName}</text>
     </> : <>
       {/* Las de stock usan una ilustración creada como cabeza aislada: no es un recorte del personaje con patas. */}
       <CustomDrawing titleRadius={!legacy && showTitle ? title.r : undefined} id={id} art={custom} frame={frame} src={art(animal.faceSrc)} named={false} bounds={bounds} />
