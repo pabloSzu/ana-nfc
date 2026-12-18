@@ -89,6 +89,8 @@ export default function Personalizer({ demoUrl, sample, live = false, showStock 
   const [place, setPlace] = useState("");
   const [placeError, setPlaceError] = useState(false);
   const placeInput = useRef<HTMLInputElement>(null);
+  const [quote, setQuote] = useState<{ cp: string; loading: boolean; rates: { code: string; label: string; total: number }[] } | null>(null);
+  const [rateCode, setRateCode] = useState("");
   const [photo, setPhoto] = useState("");
   const [photoPreview, setPhotoPreview] = useState("");
   const [uploading, setUploading] = useState(false);
@@ -200,12 +202,30 @@ export default function Personalizer({ demoUrl, sample, live = false, showStock 
     heading.current?.focus({ preventScroll: true });
     window.scrollTo({ top: 0 });
   }
+  const postcode = place.toUpperCase().replace(/^[A-Z]/, "").match(/\d{4}/)?.[0] ?? "";
+  useEffect(() => {
+    if (!review || receive !== "envio" || !postcode) { setQuote(null); return; }
+    const controller = new AbortController();
+    setQuote({ cp: postcode, loading: true, rates: [] });
+    const timer = setTimeout(() => {
+      fetch(`/api/mascotas/envio?cp=${postcode}&tipo=${offer}`, { signal: controller.signal, cache: "no-store" })
+        .then(r => r.json()).then(data => {
+          const rates = Array.isArray(data?.rates) ? data.rates : [];
+          setQuote({ cp: postcode, loading: false, rates });
+          setRateCode(code => rates.some((r: { code: string }) => r.code === code) ? code : rates[0]?.code ?? "");
+        })
+        .catch(() => { if (!controller.signal.aborted) setQuote({ cp: postcode, loading: false, rates: [] }); });
+    }, 450);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [review, receive, postcode, offer]);
+  const rate = receive === "envio" && quote && !quote.loading ? quote.rates.find(r => r.code === rateCode) : undefined;
   const message = [
     "¡Hola BIONFC! Quiero pedir esta chapita 🐾",
     "• " + (custom ? "Personalizada con su carita · " + animal + " · Nombre: " + name : "Diseño listo · " + pet.label),
     "• Color: " + color,
     "• Precio: " + price + (!custom && showStock && stock ? (inStock(choice.color) ? " (en stock)" : " (a pedido)") : ""),
-    "• Entrega: " + (receive === "retiro" ? "Retiro en Córdoba" : "Envío por Andreani a " + place.trim()),
+    "• Entrega: " + (receive === "retiro" ? "Retiro en Córdoba" : rate ? rate.label + " · Andreani · CP " + postcode + " · " + pesos(rate.total) : "Envío por Andreani a " + place.trim()),
+    rate ? "• Total: " + pesos(petOffers[offer].price + rate.total) : "",
     custom ? (photo ? "• Foto: " + photo : "• Te mando una foto de su carita por acá.") : "",
     "Diseño: " + url,
   ].filter(Boolean).join("\n");
@@ -262,7 +282,7 @@ export default function Personalizer({ demoUrl, sample, live = false, showStock 
     <section className="pm-panel">
       {!sample && title}
       {review ? <div className="pm-review">
-        <dl>{[["Chapita",petOffers[offer].title],...(custom ? [["Nombre",name.toLocaleUpperCase("es-AR")],["Ilustración",animal + " · A partir de tu foto"]] : [["Modelo",pet.label],["Nombre","Sin nombre"]]),["Color",color],...(sample ? [["Preparación",inStock(choice.color) ? "En stock" : "Lista en 2 días hábiles"]] : []),["Precio",price + (review && receive === "envio" ? " + envío" : "")]].map(([k,v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+        <dl>{[["Chapita",petOffers[offer].title],...(custom ? [["Nombre",name.toLocaleUpperCase("es-AR")],["Ilustración",animal + " · A partir de tu foto"]] : [["Modelo",pet.label],["Nombre","Sin nombre"]]),["Color",color],...(sample ? [["Preparación",inStock(choice.color) ? "En stock" : "Lista en 2 días hábiles"]] : []),...(rate ? [["Envío",pesos(rate.total)],["Total",pesos(petOffers[offer].price + rate.total)]] : [["Precio",price + (review && receive === "envio" ? " + envío" : "")]])].map(([k,v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
         <button type="button" onClick={() => showReview(false)}><FiEdit2 /> Editar diseño</button>
         {custom && <div className="pm-order-photo">
           <strong>Foto de {name || "tu mascota"}</strong>
@@ -278,11 +298,15 @@ export default function Personalizer({ demoUrl, sample, live = false, showStock 
           <legend>¿Cómo la recibís?</legend>
           {([["envio","Envío a todo el país","Por Andreani, a domicilio o sucursal"],["retiro","Retiro en Córdoba","Coordinamos día y lugar"]] as const).map(([key,label,hint]) =>
             <label key={key} className="pm-option"><input type="radio" name="receive" checked={receive === key} onChange={() => { setReceive(key); setNotice(""); }} /><span><b>{label}</b><small>{hint}</small></span></label>)}
-          {receive === "envio" && <label className="pm-name">Ciudad o código postal
-            <input ref={placeInput} aria-invalid={placeError} value={place} onChange={e => { setPlace(e.target.value); setPlaceError(false); }} maxLength={60} placeholder="Ej. Villa María o 5900" autoComplete="address-level2" />
+          {receive === "envio" && <label className="pm-name">Código postal
+            <input ref={placeInput} aria-invalid={placeError} value={place} onChange={e => { setPlace(e.target.value); setPlaceError(false); }} maxLength={60} placeholder="Ej. 5900" inputMode="numeric" autoComplete="postal-code" />
           </label>}
-          {receive === "envio" && placeError && <small className="pm-error" role="alert">Escribí tu ciudad o código postal para cotizar el envío.</small>}
-          <small>{receive === "envio" ? "El envío lo paga quien compra. Te lo cotizamos por WhatsApp." : "Sin costo de envío. Lo coordinamos por WhatsApp."}</small>
+          {receive === "envio" && placeError && <small className="pm-error" role="alert">Escribí tu código postal para cotizar el envío.</small>}
+          {receive === "envio" && quote?.loading && <small>Cotizando con Andreani…</small>}
+          {receive === "envio" && quote && !quote.loading && quote.rates.length > 0 && <div className="pm-rates" role="radiogroup" aria-label="Tipo de envío">
+            {quote.rates.map(r => <label key={r.code} className="pm-option"><input type="radio" name="rate" checked={rateCode === r.code} onChange={() => setRateCode(r.code)} /><span><b>{r.label}</b><small>Andreani · CP {quote.cp}</small></span><strong>{pesos(r.total)}</strong></label>)}
+          </div>}
+          <small>{receive === "retiro" ? "Sin costo de envío. Lo coordinamos por WhatsApp." : quote && !quote.loading && quote.rates.length ? "El envío lo paga quien compra." : quote && !quote.loading ? "No pudimos cotizar ese código postal. Te lo cotizamos por WhatsApp." : "El envío lo paga quien compra. Escribí tu código postal para ver el costo."}</small>
         </fieldset>
         <p className="pm-pay">Pago por transferencia · Te pasamos los datos por WhatsApp.</p>
         {trial ? <p>Estás en una prueba. No se envía ningún pedido.</p> : <>

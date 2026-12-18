@@ -209,12 +209,15 @@ En "Revisá tu pedido" la persona:
    del pedido y se lo manda por WhatsApp antes de fabricar ("te mostramos gratis cómo queda").
    La versión automática quedó guardada sin publicar en `app/api/mascotas/_retrato-ia/` (ver
    el comentario del archivo y las variables de abajo si algún día se activa).
-3. **Elige cómo la recibe:** envío por Andreani (pide ciudad o CP para cotizar) o retiro en
-   Córdoba. Pago: solo transferencia, los datos se pasan por WhatsApp.
+3. **Elige cómo la recibe:** envío por Andreani o retiro en Córdoba. Con el código postal,
+   `GET /api/mascotas/envio` cotiza en vivo con la cuenta PyME de Andreani (`lib/andreani.ts`,
+   misma API que el plugin oficial de WooCommerce): muestra domicilio y sucursal con precio, y el
+   elegido va al resumen (Envío + Total) y al WhatsApp. Si Andreani no responde o falta la
+   credencial, dice "te lo cotizamos por WhatsApp". Las etiquetas se siguen haciendo a mano. Pago: solo transferencia, los datos se pasan por WhatsApp.
 4. Toca **Pedir por WhatsApp**: el mensaje lleva tipo, dibujo o nombre, color, precio (en stock
    o a pedido), entrega, link a la foto y link al diseño.
 
-Variables (solo si se activa la versión automática, en `.env.local` y en Vercel):
+Variables (en `.env.local` y en Vercel; las de OpenAI solo si se activa la IA):
 
 | Variable | Para qué | Por defecto |
 |---|---|---|
@@ -222,3 +225,5 @@ Variables (solo si se activa la versión automática, en `.env.local` y en Verce
 | `OPENAI_IMAGE_MODEL` | Modelo de imagen | `gpt-image-2.6-flare` |
 | `OPENAI_IMAGE_QUALITY` | `low`, `medium` o `high` | `medium` |
 | `OPENAI_IMAGE_DAILY_MAX` | Tope diario de vistas previas (todas las personas) | `60` |
+| `ANDREANI_CREDENTIAL` | Cotizador de Andreani (pymes.andreani.com → Integraciones → WooCommerce → Credencial ID) | — (sin ella, se cotiza por WhatsApp) |
+| `ANDREANI_ORIGIN_CP` | Código postal desde donde se despacha | `5000` |

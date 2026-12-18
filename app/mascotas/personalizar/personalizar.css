@@ -150,3 +150,5 @@
   .pm-trial .pm-photo-stage { grid-area:1/1/7/2 }
   .pm-trial .pm-stage .pm-size { grid-area:5/2; margin:0 0 6px; font-size:10px }
 }
+.pm-rates { display:grid; gap:8px }
+.pm-rates .pm-option strong { margin-left:auto; font-size:15px; color:#1d2130 }
