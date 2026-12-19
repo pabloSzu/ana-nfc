@@ -4,7 +4,7 @@ export type Shape = { tag: string; attrs: Record<string, string>; children: Shap
 export type Drawing = { box: string; root: Shape };
 export type Frame = { zoom: number; x: number; y: number; angle?: number; circle?: boolean; cropWidth?: number; cropHeight?: number };
 export const center: Frame = { zoom: 100, x: 0, y: 0 };
-export type CustomArt = { main: Drawing; paws?: Drawing; stock: typeof center; named: typeof center };
+export type CustomArt = { fixTransparency?: boolean; main: Drawing; paws?: Drawing; stock: typeof center; named: typeof center };
 const tags = new Set("g path circle ellipse rect polygon polyline line".split(" "));
 const numbers = new Set("x y x1 y1 x2 y2 r rx ry cx cy width height points opacity stroke-width stroke-opacity fill-opacity stroke-miterlimit stroke-dasharray stroke-dashoffset".split(" "));
 function check(ok: unknown): asserts ok {
@@ -37,12 +37,26 @@ function drawing(value: Drawing): Drawing {
   check(shapes && root.tag === "g");
   return { box: box.join(" "), root };
 }
+// Mantener los huecos intencionales, incluidos los rellenos invisibles.
+export function opaquePaint(key: string, value: string): string {
+  if (key === "opacity" || key === "fill-opacity" || key === "stroke-opacity") {
+    return parseFloat(value) > 0 ? "1" : value;
+  }
+  if (key !== "fill" && key !== "stroke" && key !== "color") return value;
+  if (/^#(?:[a-f0-9]{4}|[a-f0-9]{8})$/i.test(value)) {
+    const end = value.length === 5 ? -1 : -2;
+    return parseInt(value.slice(end), 16) ? value.slice(0, end) : value;
+  }
+  const rgba = /^rgba?\(([^,]+,[^,]+,[^,]+),([^,]+)\)$/i.exec(value);
+  return rgba && parseFloat(rgba[2]) > 0 ? "rgb(" + rgba[1] + ")" : value;
+}
+
 export function cleanArt(input: unknown): CustomArt | undefined {
   if (!input) return;
   try {
     const art = input as CustomArt;
 
-    return { main: drawing(art.main), ...(art.paws ? { paws: drawing(art.paws) } : {}), stock: cleanFrame(art.stock), named: cleanFrame(art.named) };
+    return { ...(art.fixTransparency === true ? { fixTransparency: true } : {}), main: drawing(art.main), ...(art.paws ? { paws: drawing(art.paws) } : {}), stock: cleanFrame(art.stock), named: cleanFrame(art.named) };
   } catch { return; }
 }
 export function importSvg(xml: string): Drawing {

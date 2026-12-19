@@ -1,14 +1,21 @@
 import { createElement, memo, type ReactNode } from "react";
-import { type drawingBounds, cropBox, pawCenter, type CustomArt, type Frame, type PawPair, type Shape } from "./custom-art";
+import { opaquePaint, type drawingBounds, cropBox, pawCenter, type CustomArt, type Frame, type PawPair, type Shape } from "./custom-art";
 
 
-function renderShape(shape: Shape, key = 0): ReactNode {
-  const props = Object.fromEntries(Object.entries(shape.attrs).map(([name, value]) => [name.replace(/-([a-z])/g, (_, c) => c.toUpperCase()), value]));
-  return createElement(shape.tag, { ...props, key }, shape.children.map(renderShape));
+function renderShape(shape: Shape, key = 0, opaque = false): ReactNode {
+  const props = Object.fromEntries(Object.entries(shape.attrs).map(([name, value]) => [name.replace(/-([a-z])/g, (_, c) => c.toUpperCase()), opaque ? opaquePaint(name, value) : value]));
+  return createElement(shape.tag, { ...props, key }, shape.children.map((child, index) => renderShape(child, index, opaque)));
 }
 
-const VectorPaths = memo(function VectorPaths({ root }: { root: Shape }) {
-  return renderShape(root);
+const VectorPaths = memo(function VectorPaths({ root, solidId }: { root: Shape; solidId?: string }) {
+  if (!solidId) return renderShape(root);
+  // Superponer el mismo vector reduce las líneas de fondo entre trazados contiguos.
+  // No se duplican los datos guardados ni se aplican filtros de mapa de bits.
+  return <>
+    <g id={solidId}>{renderShape(root, 0, true)}</g>
+    <use href={"#" + solidId} />
+    <use href={"#" + solidId} />
+  </>;
 });
 
 export function CustomDrawing({ titleRadius, id, art, faceOnly, frame, src, named, bounds, chest, imageY = 0 }: {
@@ -49,7 +56,7 @@ export function CustomDrawing({ titleRadius, id, art, faceOnly, frame, src, name
             </g>
           </g>}
           <g transform={transform}>
-            {drawing ? <svg width={width} height={height} viewBox={drawing.box} preserveAspectRatio={named ? "xMidYMax meet" : "xMidYMid meet"} overflow="hidden"><VectorPaths root={drawing.root} /></svg>
+            {drawing ? <svg width={width} height={height} viewBox={drawing.box} preserveAspectRatio={named ? "xMidYMax meet" : "xMidYMid meet"} overflow="hidden"><VectorPaths root={drawing.root} solidId={art?.fixTransparency ? clip + "-solid" : undefined} /></svg>
               : <image href={src} y={imageY} width={width} height={height} preserveAspectRatio={named ? "xMidYMax meet" : "xMidYMid meet"} />}
           </g>
         </g>

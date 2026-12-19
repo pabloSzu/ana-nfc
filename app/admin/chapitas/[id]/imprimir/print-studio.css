@@ -820,6 +820,8 @@ html:has(.ps)::-webkit-scrollbar, body:has(.ps)::-webkit-scrollbar { display: no
 .ps-art small { color:#59627b; line-height:1.45; }
 .ps-art [role=alert] { color:#a02730; }
 .ps-art label:not(.ps-art-upload) { display:grid; grid-template-columns:68px 1fr 38px; align-items:center; }
+.ps-art label.ps-art-opacity:not(.ps-art-upload) { display:flex; gap:8px; min-height:38px; cursor:pointer; font-weight:700; }
+.ps-art-opacity input[type=checkbox] { width:17px; height:17px; margin:0; accent-color:#465ddd; }
 .ps-art input[type=range] { width:100%; min-width:0; accent-color:#465ddd; }
 .ps-art span { text-align:right; font-variant-numeric:tabular-nums; }
 .ps-art-upload, .ps-art button { position:relative; text-align:center; padding:7px; background:white; border:1px solid #cad4fa; border-radius:8px; color:#394faf; cursor:pointer; font:inherit; font-weight:700; }

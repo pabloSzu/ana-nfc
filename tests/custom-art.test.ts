@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { behindPlate, catalogPawOffset, center, cleanArt, cleanFront, cropBox, defaultFront, defaultPaws, drawingBounds, versionForBatch, frontForArt, pawCenter, pawMode } from "../app/admin/chapitas/[id]/imprimir/custom-art.ts";
+import { opaquePaint, behindPlate, catalogPawOffset, center, cleanArt, cleanFront, cropBox, defaultFront, defaultPaws, drawingBounds, versionForBatch, frontForArt, pawCenter, pawMode } from "../app/admin/chapitas/[id]/imprimir/custom-art.ts";
 
 const shape = { tag: "path", attrs: { d: "M0 0L10 10Z", fill: "#abc" }, children: [] };
 const main = { box: "0 0 10 10", root: { tag: "g", attrs: {}, children: [shape] } };
@@ -9,6 +9,24 @@ const art = { main, stock: center, named: { zoom: 120, x: 3, y: -5 } };
 test("conserva el dibujo y los encuadres independientes con y sin patitas", () => {
   assert.deepEqual(cleanArt(art), art);
   assert.deepEqual(cleanArt({ ...art, paws: main }), { ...art, paws: main });
+});
+
+test("la corrección del SVG se guarda sin modificar el original ni rellenar huecos", () => {
+  const fixed = { ...art, fixTransparency: true };
+  assert.deepEqual(cleanArt(JSON.parse(JSON.stringify(fixed))), fixed);
+  assert.deepEqual(cleanArt({ ...fixed, fixTransparency: false }), art);
+  assert.deepEqual(cleanArt({ ...fixed, fixTransparency: "true" }), art);
+  for (const key of ["opacity", "fill-opacity", "stroke-opacity"]) {
+    assert.equal(opaquePaint(key, ".45"), "1");
+    assert.equal(opaquePaint(key, "0"), "0");
+  }
+  for (const paint of ["none", "transparent", "#fff0", "#ffeedd00", "rgba(1,2,3,0)"]) {
+    assert.equal(opaquePaint("fill", paint), paint);
+  }
+  assert.equal(opaquePaint("fill", "#abc8"), "#abc");
+  assert.equal(opaquePaint("stroke", "#11223388"), "#112233");
+  assert.equal(opaquePaint("color", "rgba(1,2,3,0.5)"), "rgb(1,2,3)");
+  assert.equal(opaquePaint("d", shape.attrs.d), shape.attrs.d);
 });
 
 test("rechaza imágenes, contenido activo, recursos externos y encuadres inválidos", () => {
