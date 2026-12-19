@@ -18,10 +18,10 @@ import { LuPrinter, LuUpload } from "react-icons/lu";
 import { tagCutContourSvg } from "@/lib/pet-tags";
 import { CardBack, CardFront, DESIGN_ANIMAL, DESIGNS, FLAP_WIDTH, DESIGN_GROUPS, autoCardDesign, designClash, designLabel, designSays, isFlapCard, unit, unitNumber, type CardAnimal, type CardLayout, type DesignId } from "./card-designs";
 import { cleanTagPrint, isCat, isGenericCharacterId, TagBack, TagFront, isLightTagColor, TAG_CATS, TAG_CHARACTERS, TAG_COLORS, TAG_CUSTOM, TAG_DOGS, TAG_GENERIC, tagCharacterFor, type TagCharacterChoice, type TagCharacterId, type TagPrint, type VectorQr } from "./tag-face";
-import { addTagsToBatch, changePrintWorkflow, saveTagPrint, saveTagPrints, setTagPrintFailed } from "./actions";
+import { addTagsToBatch, changePrintWorkflow, saveTagPrint, saveTagPrints } from "./actions";
 import { TAG_SETUP_KEYS, type PrintWorkflow, type PrintWorkflowAction } from "./print-workflow";
 import { ArtEditor } from "./art-editor";
-import TagDesigner, { DrawingLayer } from "./tag-designer";
+import TagDesigner from "./tag-designer";
 import { versionForBatch, frontForArt, type BatchFront, type CustomArt, type FrontEdit } from "./custom-art";
 import CharacterPicker, { Face } from "./character-picker";
 import { qrImage, vectorQr } from "./qr-vector";
@@ -839,22 +839,6 @@ export default function PrintStudio({ batchId, batchName, items: sources, host, 
     text: "Se guardará el diseño actual del lote. Podrás marcar fallas, reimprimir y reabrir unidades puntuales para corregirlas.",
     actions: [{ label: "Marcar chapitas como impresas", main: true, run: () => void changeStage("print_tags") }],
   });
-  const markPrintResult = async (failed: boolean) => {
-    if (!pickedIds.length || manufacturingSaving) return;
-    const ids = [...pickedIds];
-    const previous = new Set(failedIds);
-    const next = new Set(previous);
-    for (const id of ids) failed ? next.add(id) : next.delete(id);
-    setFailedIds(next);
-    if (failed) setCardOverrides((current) => { const clean = new Set(current); ids.forEach((id) => clean.delete(id)); return clean; });
-    setManufacturingSaving(true);
-    const ok = await setTagPrintFailed(batchId, ids, failed).catch(() => false);
-    setManufacturingSaving(false);
-    if (!ok) { setFailedIds(previous); setToast("No se pudo guardar el resultado. Revisá la conexión."); return; }
-    setToast(failed
-      ? `${ids.length === 1 ? "Chapita marcada" : `${ids.length} chapitas marcadas`} para reimprimir.`
-      : `${ids.length === 1 ? "Chapita lista" : `${ids.length} chapitas listas`}.`);
-  };
   const excludePickedCards = () => {
     if (!pickedIds.length) return;
     setCardExcluded((current) => new Set([...current, ...pickedIds]));
@@ -1042,7 +1026,7 @@ export default function PrintStudio({ batchId, batchName, items: sources, host, 
             <small>SVG para la chapita {unitNumber(previewItem.number)} · Tocá otra en la hoja para cambiarla.</small>
           </>}
       </div>}
-      {!canMarkResults && <p className="ps-local" role="status">Podés imprimir. Para marcar chapitas como «Salió mal» o «Salió bien», falta actualizar la base de datos.</p>}
+      {!canMarkResults && <p className="ps-local" role="status">Podés imprimir. Para ver las que salieron mal, falta actualizar la base de datos.</p>}
       {workflow && <fieldset className="ps-group ps-workflow"><legend>Avance del lote</legend>
         <p><strong>Chapitas:</strong> {locked ? "Impresas · diseño bloqueado" : "Por imprimir"}{pendingItems.length > 0 && ` · ${pendingItems.length} por volver a imprimir`}</p>
         <p><strong>Tarjetas:</strong> {workflow.cardsPrintedCount ? `${workflow.cardsPrintedCount} marcadas como impresas` : "Por imprimir"}</p>
@@ -1055,7 +1039,7 @@ export default function PrintStudio({ batchId, batchName, items: sources, host, 
       </fieldset>}
       {mode === "qr" && canMarkResults && <fieldset className="ps-group ps-result-filter"><legend>Resultado de impresión</legend>
         <div><span><b>{failedIds.size}</b> {failedIds.size === 1 ? "salió mal" : "salieron mal"}</span><button type="button" className={showFailedOnly ? "is-on" : ""} disabled={!failedIds.size && !showFailedOnly} onClick={() => { setShowPendingOnly(false); setShowFailedOnly(!showFailedOnly); }}>{showFailedOnly ? "Ver todo el lote" : "Solo las que salieron mal"}</button></div>
-        <small>Elegí una o varias en la hoja y marcá el resultado desde la barra superior.</small>
+        <small>Bien o Mal se marca en Control y stock. Acá filtrás las que salieron mal para reimprimirlas.</small>
       </fieldset>}
 
       {mode === "cards" ? <>
@@ -1250,11 +1234,7 @@ export default function PrintStudio({ batchId, batchName, items: sources, host, 
         </div>}
         {previewItem && <div className="ps-unit-editor">
           <label>Nombre <small>Opcional · vacío para stock</small><input value={settings.tagNames[previewItem.id] || ""} maxLength={14} placeholder="Ej: Luna" onChange={(event) => setTagName(previewItem.id, event.target.value)} /></label>
-          {!!settings.tagNames[previewItem.id]?.trim() && <DrawingLayer frontVersion={frontVersion} key={`layer-${previewItem.id}`} art={settings.tagArt[previewItem.id]} front={settings.tagEdits[previewItem.id]} onChange={(front, sliding) => {
-            const id = previewItem.id;
-            update({ tagEdits: { ...settings.tagEdits, [id]: front } }, sliding ? "paws:" + id : undefined);
-            saveUnit(id, printOf(id, { front }), sliding ? 500 : 0);
-          }} />}
+          {/* Panel de patitas oculto: las nuevas salen sin patitas y las que ya tenían se imprimen igual. */}
           <span className="ps-editor-label">Animal</span>
           {editorNotice?.id === previewItem.id && <p className="ps-editor-notice" role="status">{editorNotice.message}</p>}
           {!settings.tagArt[previewItem.id] && <CharacterPicker onUpload={openArt} value={settings.tagCharacters[previewItem.id] || ""} auto={tagCharacterFor(settings.tagCharacter, previewItem.number - 1)} color={colorOf(previewItem)} name={settings.tagNames[previewItem.id] || ""} onChange={(id) => setTagCharacter(previewItem.id, id)} onChooseGeneric={(id) => setGenericCharacter(previewItem.id, id)} />}
@@ -1339,7 +1319,8 @@ export default function PrintStudio({ batchId, batchName, items: sources, host, 
           <button type="button" title="Rehacer (Ctrl+Y)" aria-label="Rehacer" disabled={locked || !historySize.future} onClick={redo}>↷<span>Rehacer</span></button>
         </div>
         {pickedItems.length ? <p><b>{pickedItems.length} {pickedItems.length === 1 ? "elegida" : "elegidas"}</b>
-          {mode === "qr" ? canMarkResults && <><button type="button" className="is-bad" disabled={manufacturingSaving} onClick={() => markPrintResult(true)}>Salió mal</button><button type="button" className="is-good" disabled={manufacturingSaving} onClick={() => markPrintResult(false)}>Salió bien</button></> : <button type="button" className="is-bad" onClick={excludePickedCards}>No imprimir {pickedItems.length === 1 ? "esta" : "estas"}</button>}
+          {/* Bien / Mal se marca en Control y stock; acá solo se ven las que salieron mal para reimprimirlas. */}
+          {mode !== "qr" && <button type="button" className="is-bad" onClick={excludePickedCards}>No imprimir {pickedItems.length === 1 ? "esta" : "estas"}</button>}
           {mode === "qr" && locked && (editableSelection
             ? <button type="button" disabled={workflowBusy || saveState === "error"} onClick={() => void changeStage("print_units", pickedIds)}>Marcar selección impresa</button>
             : <button type="button" disabled={workflowBusy} onClick={() => setAsk({

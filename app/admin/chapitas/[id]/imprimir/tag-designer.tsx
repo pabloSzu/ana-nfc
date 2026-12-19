@@ -166,7 +166,6 @@ export default function TagDesigner({ frontStyle, frontVersion, initial, number,
         </details>}
         <label className="td-name">Nombre<input maxLength={14} placeholder="Sin nombre" value={draft.name ?? ""} onChange={e => patch({ name: e.target.value, ...(e.target.value.trim() && !draft.art && isGenericCharacterId(draft.character ?? "") ? { character: undefined } : {}) })} /></label>
         {named && slider("Letras", front.lettering, 70, 115, lettering => patch({ front: { ...front, lettering } }))}
-        {named && <DrawingLayer frontVersion={frontVersion} art={draft.art} front={front} onChange={value => patch({ front: value })} />}
         <div className="td-colors">{TAG_COLORS.filter(c => c.id !== "mix").map(c => <button key={c.id} type="button" aria-label={c.label} title={c.label} aria-pressed={color === c.id} style={{ background: c.value }} onClick={() => patch({ color: c.id })} />)}
           <input type="color" aria-label="Color personalizado" value={color.startsWith("#") ? color : "#5365cb"} onChange={e => patch({ color: e.target.value })} />
           <button type="button" className="td-auto" onClick={() => patch({ color: undefined })}>Auto</button>

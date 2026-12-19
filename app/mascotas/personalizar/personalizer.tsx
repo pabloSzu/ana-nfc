@@ -7,6 +7,7 @@ import { FiMaximize2, FiMinimize2, FiArrowRight, FiCamera, FiChevronLeft, FiChec
 import { compressImage } from "@/lib/compress-image";
 import { FaWhatsapp } from "react-icons/fa6";
 import { CONTACT_WHATSAPP } from "@/lib/terms";
+// Se abre api.whatsapp.com directo: la redirección de wa.me rompe los emojis (el 🐾 llegaba como «�»).
 import { petOffers, petUpgrade, pesos, type PetOffer } from "@/lib/pet-offer";
 import { isCat, isGeneric, TagBack, TagFront } from "@/app/admin/chapitas/[id]/imprimir/tag-face";
 import type { FrontVersion } from "@/app/admin/chapitas/[id]/imprimir/custom-art";
@@ -333,7 +334,7 @@ export default function Personalizer({ demoUrl, sample, live = false, showStock 
         </fieldset>
         <p className="pm-pay">Pago por transferencia · Te pasamos los datos por WhatsApp.</p>
         {trial ? <p>Estás en una prueba. No se envía ningún pedido.</p> : <>
-        <a className="pm-primary" href={CONTACT_WHATSAPP + "?text=" + encodeURIComponent(message)} target="_blank" rel="noreferrer"
+        <a className="pm-primary" href={"https://api.whatsapp.com/send?phone=" + CONTACT_WHATSAPP.replace(/\D/g, "") + "&text=" + encodeURIComponent(message)} target="_blank" rel="noreferrer"
           aria-busy={uploading}
           onClick={e => {
             if (uploading) { e.preventDefault(); return; }
