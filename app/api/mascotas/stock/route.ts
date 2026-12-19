@@ -1,10 +1,15 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { cleanTagPrint } from "@/app/admin/chapitas/[id]/imprimir/tag-face";
 import { available, design, matchesCatalog } from "@/app/admin/chapitas/control/inventory";
+import { publicColors } from "@/app/admin/chapitas/[id]/imprimir/tag-choice";
 
-// El catálogo solo recibe pares de modelo y color. Nunca referencias, códigos ni datos de clientes.
+// Un color guardado como "#000000" es el mismo "Negro" de la paleta: se cuenta una sola vez.
+const paletteId = (color: string) => publicColors.find(c => c.value.toLowerCase() === color.toLowerCase())?.id ?? color;
+
+// El catálogo solo recibe pares de modelo y color, y cómo es el frente de esa chapita (versión y si
+// lleva "CHAPITA INTELIGENTE") para mostrarla tal cual. Nunca referencias, códigos ni datos de clientes.
 export async function GET() {
-  const keys = new Set<string>();
+  const looks = new Map<string, { v: number; t: boolean }>();
   try {
     const db = createAdminClient();
     for (let start=0; ; start+=200) {
@@ -23,12 +28,15 @@ export async function GET() {
         if (print?.name || print?.art || print?.front) continue;
         const face=design(cleanTagPrint(print),row.tag_number,batch.tag_print_setup);
         if (matchesCatalog(face) && available({...face,quality:"good",sale:"free",ref:"",reseller:false})) {
-          keys.add(face.character+"/"+face.color.toLowerCase());
+          const key=face.character+"/"+paletteId(face.color).toLowerCase(), look={v:face.version,t:face.titled};
+          // Si hay varias del mismo dibujo y color, se muestra la más nueva y con título.
+          const prev=looks.get(key);
+          if (!prev || look.v>prev.v || (look.v===prev.v && look.t && !prev.t)) looks.set(key,look);
         }
       }
       if (data.length<200) break;
     }
-    return Response.json([...keys],{headers:{"Cache-Control":"no-store"}});
+    return Response.json({keys:[...looks.keys()],looks:Object.fromEntries(looks)},{headers:{"Cache-Control":"no-store"}});
   } catch {
     return Response.json(null,{status:503,headers:{"Cache-Control":"no-store"}});
   }

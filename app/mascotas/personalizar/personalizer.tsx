@@ -1,13 +1,15 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Image from "next/image";
-import { FiMaximize2, FiMinimize2, FiArrowRight, FiCamera, FiCheck, FiEdit2, FiSearch, FiUpload } from "react-icons/fi";
+import Link from "next/link";
+import { FiMaximize2, FiMinimize2, FiArrowRight, FiCamera, FiChevronLeft, FiCheck, FiEdit2, FiSearch, FiUpload } from "react-icons/fi";
 import { compressImage } from "@/lib/compress-image";
 import { FaWhatsapp } from "react-icons/fa6";
 import { CONTACT_WHATSAPP } from "@/lib/terms";
 import { petOffers, petUpgrade, pesos, type PetOffer } from "@/lib/pet-offer";
 import { isCat, isGeneric, TagBack, TagFront } from "@/app/admin/chapitas/[id]/imprimir/tag-face";
+import type { FrontVersion } from "@/app/admin/chapitas/[id]/imprimir/custom-art";
 import { vectorQr } from "@/app/admin/chapitas/[id]/imprimir/qr-vector";
 import { choiceUrl, colorLabel, lime, publicColors, publicPets, readChoice, type TagChoice } from "@/app/admin/chapitas/[id]/imprimir/tag-choice";
 
@@ -44,7 +46,7 @@ function StockDots({colors}: {colors: typeof publicColors}) {
 
 // `sample` muestra la versión completa (En stock / A pedido). Con `live` es la tienda real:
 // el stock sale de /api/mascotas/stock y el pedido se manda por WhatsApp. Sin `live` es la demo.
-export default function Personalizer({ demoUrl, sample, live = false, showStock = true }: { demoUrl: string; sample?: string[]; live?: boolean; showStock?: boolean }) {
+export default function Personalizer({ demoUrl, sample, live = false, showStock = true, logo }: { demoUrl: string; sample?: string[]; live?: boolean; showStock?: boolean; logo?: ReactNode }) {
   const trial = !!sample && !live;
   const demo = useMemo(() => vectorQr(demoUrl), [demoUrl]);
   const [choice, setChoice] = useState<TagChoice>(() => {
@@ -54,6 +56,8 @@ export default function Personalizer({ demoUrl, sample, live = false, showStock 
     return {name:"", character, color};
   });
   const [stock, setStock] = useState<string[] | null>(sample ?? null);
+  // Cómo es el frente de cada chapita en stock (versión y si lleva título), para mostrarla tal cual.
+  const [looks, setLooks] = useState<Record<string, { v: number; t: boolean }>>({});
   const [palette, setPalette] = useState(false);
   const [ready, setReady] = useState(!!sample?.length);
   useEffect(() => {
@@ -61,9 +65,12 @@ export default function Personalizer({ demoUrl, sample, live = false, showStock 
     const controller = new AbortController();
     fetch("/api/mascotas/stock", { signal: controller.signal, cache:"no-store" })
       .then(r => r.ok ? r.json() : null)
-      .then((keys: unknown) => {
-        if (!Array.isArray(keys)) return;
+      .then((data: unknown) => {
+        const body = data as { keys?: unknown; looks?: Record<string, { v: number; t: boolean }> } | null;
+        const keys = Array.isArray(data) ? data as string[] : Array.isArray(body?.keys) ? body.keys as string[] : null;
+        if (!keys) return;
         setStock(keys);
+        if (body?.looks && typeof body.looks === "object") setLooks(body.looks);
         // En la tienda real arranca en "En stock" si hay alguna ya hecha y no viene de un link guardado.
         const personal = new URLSearchParams(window.location.search).get("tipo") === "personalizada";
         if (!live || !keys.length || window.location.hash || personal) return;
@@ -95,6 +102,9 @@ export default function Personalizer({ demoUrl, sample, live = false, showStock 
   const [photoPreview, setPhotoPreview] = useState("");
   const [uploading, setUploading] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
+  // true cuando "Revisá tu pedido" se abrió desde el diseño: así el Atrás (el de la página o el del
+  // celular) vuelve al diseño en vez de salir de la página.
+  const pushed = useRef(false);
   const grid = useRef<HTMLDivElement>(null);
   const pet = publicPets.find(p => p.id === choice.character)!;
   const stocked = (id:string, shade:string) => !!stock?.includes(id + "/" + shade.toLowerCase());
@@ -133,6 +143,7 @@ export default function Personalizer({ demoUrl, sample, live = false, showStock 
   useEffect(() => {
     const load = () => {
       if (!window.location.hash) {
+        pushed.current = false;
         const personal = new URLSearchParams(window.location.search).get("tipo") === "personalizada";
         if (personal) setReady(false);
         setOffer(personal ? "custom" : "catalog");
@@ -191,13 +202,17 @@ export default function Personalizer({ demoUrl, sample, live = false, showStock 
   }
   function showReview(next: boolean) {
     setNotice(""); setReview(next); setBack(false);
-    if (!next) window.history.replaceState(null, "", window.location.pathname + (custom ? "?tipo=personalizada" : ""));
+    if (!next) {
+      if (pushed.current) { pushed.current = false; window.history.back(); }
+      else window.history.replaceState(null, "", window.location.pathname + (custom ? "?tipo=personalizada" : ""));
+    }
     if (next) {
       if (trial) { setZoomed(false); window.scrollTo({ top:0 }); return; }
       setZoomed(false);
       const link = choiceUrl(window.location.origin, { name, character:model, color:choice.color }, custom);
       setUrl(link);
-      window.history.replaceState(null, "", link);
+      if (live && !pushed.current) { pushed.current = true; window.history.pushState(null, "", link); }
+      else window.history.replaceState(null, "", link);
     }
     heading.current?.focus({ preventScroll: true });
     window.scrollTo({ top: 0 });
@@ -245,15 +260,23 @@ export default function Personalizer({ demoUrl, sample, live = false, showStock 
     } finally { setUploading(false); }
   }
   const missingPlace = receive === "envio" && !place.trim();
+  // En stock se ve la chapita real (su versión del frente, con o sin título); a pedido, el modelo actual.
+  const look = !custom && !back ? looks[model + "/" + choice.color.toLowerCase()] : undefined;
   const medal = <div className="pm-medal">
     {back ? <TagBack id="public" qr={demo} diameter={30} color={choice.color} design="v3" />
-      : <TagFront examplePortrait={sample && custom ? (exampleCat ? "jazmin" : "rocco") : undefined} id="public" diameter={30} color={choice.color} character={model} name={custom ? name || exampleName : ""} design={sample ? "titled" : "brand"} />}
+      : <TagFront examplePortrait={sample && custom ? (exampleCat ? "jazmin" : "rocco") : undefined} id="public" diameter={30} color={choice.color} character={model} name={custom ? name || exampleName : ""} design={look ? (look.t ? "titled" : "brand") : sample ? "titled" : "brand"} frontVersion={look?.v as FrontVersion | undefined} />}
     {sample && <span className="pm-resin" aria-hidden="true" />}
   </div>;
   const title = <h1 ref={heading} tabIndex={-1}>{review ? "Revisá tu pedido" : "Diseñá su chapita"}</h1>;
   const availability = inStock(choice.color) ? (ready ? "En stock" : "También en stock") : "A pedido";
   const compactList = ready && publicPets.filter(p => hasStock(p.id)).length <= 8;
-  return <div className="pm-workspace">
+  return <>{logo && <header>
+    <Link href="/mascotas" aria-label="Inicio de BioNFC Mascotas">{logo}</Link>
+    {review
+      ? <button type="button" className="pm-back" onClick={() => showReview(false)}><FiChevronLeft /> Atrás</button>
+      : <Link href="/mascotas"><FiChevronLeft /> Volver a Mascotas</Link>}
+  </header>}
+  <div className="pm-workspace">
     {sample && <div className="pm-intro">
       {title}
       {!review && <p className="pm-perks">NFC + QR · Sin app ni abono · Hecha a mano</p>}
@@ -403,5 +426,5 @@ export default function Personalizer({ demoUrl, sample, live = false, showStock 
       </div>}
       {notice && <p role="status">{notice}</p>}
     </section>
-  </div>;
+  </div></>;
 }

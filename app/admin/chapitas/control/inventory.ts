@@ -21,8 +21,11 @@ export function available(u: ReturnType<typeof design> & Review & { reseller: bo
   return !u.reseller && u.quality === "good" && u.sale === "free" && !u.ref &&
     !u.print.art && !u.print.name && publicPets.some(c => c.id === u.character);
 }
+// Se venden como diseño listo todas las de catálogo, de cualquier lote o versión del frente: la
+// tienda muestra cada una tal cual es (con o sin "CHAPITA INTELIGENTE"). Solo quedan afuera las de
+// frente editado a mano.
 export function matchesCatalog(u: ReturnType<typeof design>) {
-  return u.version >= 4 && !u.print.front && !u.titled;
+  return !u.print.front;
 }
 export function findUnits(rows: Unit[], input: string, scan = false) {
   const text = input.trim();
